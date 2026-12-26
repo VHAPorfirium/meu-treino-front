@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { triggerHaptic } from '@/lib/haptics';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 export function PwaInstallBanner() {
   const [show, setShow] = useState(false);
@@ -68,13 +69,13 @@ export function PwaInstallBanner() {
           type="button"
           aria-label="Fechar aviso de instalação"
           onClick={dismiss}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-chip text-xs font-bold text-muted2"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip text-xs font-bold text-muted2"
         >
-          ✕
+          <NavIcon name="close" className="h-3.5 w-3.5" />
         </button>
       </div>
 
-      <div className="mt-3 rounded-xl bg-chip/60 px-3 py-2 text-[11px] font-semibold text-muted">
+      <div className="mt-3 rounded-xl bg-chip/60 px-3 py-2 text-xs font-semibold text-muted">
         {isIos ? (
           <span>
             No Safari: toque em <b>Compartilhar</b> (ícone do meio) e escolha{' '}

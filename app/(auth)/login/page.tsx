@@ -12,17 +12,19 @@ import type { ProfileChoice, Role } from '@/lib/types';
 import { ApiError } from '@/lib/api/client';
 import { triggerHaptic } from '@/lib/haptics';
 import { unlockAudio } from '@/lib/audio';
+import { AppLoading } from '@/components/layout/app-loading';
+import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
 
-function roleIcon(role: Role): string {
+function roleIcon(role: Role): NavIconName {
   switch (role) {
     case 'PERSONAL':
-      return '🏋️';
+      return 'workouts';
     case 'TRAINEE':
-      return '💪';
+      return 'today';
     case 'RECEPTION':
-      return '🛎️';
+      return 'reception';
     case 'ADMIN':
-      return '🛡️';
+      return 'shield';
   }
 }
 
@@ -94,18 +96,7 @@ export default function LoginPage() {
   }
 
   if (loading || user) {
-    return (
-      <div className="app-shell safe-top safe-bottom items-center justify-center px-5 py-8">
-        <div className="flex flex-col items-center text-center">
-          <div className="font-display text-[32px] font-extrabold uppercase tracking-[0.22em] text-brand">
-            Ritmo
-          </div>
-          <p className="mt-3 text-sm font-semibold text-muted2">
-            Verificando sua sessão…
-          </p>
-        </div>
-      </div>
-    );
+    return <AppLoading label="Conferindo seu acesso" />;
   }
 
   const inputClass =
@@ -138,8 +129,8 @@ export default function LoginPage() {
                 onClick={() => void submitCredentials(profile.role)}
                 className="flex w-full items-center gap-3.5 rounded-2xl border border-line bg-paper p-4 text-left transition hover:border-brand active:scale-[0.99] disabled:opacity-60"
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-chip text-xl">
-                  {roleIcon(profile.role)}
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-chip text-ink">
+                  <NavIcon name={roleIcon(profile.role)} className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-extrabold text-ink">
@@ -149,7 +140,7 @@ export default function LoginPage() {
                     {profile.name} · @{profile.username}
                   </span>
                 </span>
-                <span className="text-base font-extrabold text-brand-ink">→</span>
+                <NavIcon name="chevron-right" className="h-5 w-5 shrink-0 text-muted" />
               </button>
             ))}
 
@@ -171,7 +162,7 @@ export default function LoginPage() {
               }}
               className="w-full pt-1 text-center text-xs font-extrabold text-muted2 hover:text-ink"
             >
-              ← Voltar e alterar credenciais
+              Voltar e alterar credenciais
             </button>
           </div>
         ) : (
@@ -183,7 +174,7 @@ export default function LoginPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="login-identifier"
-                className="block text-xs font-extrabold uppercase tracking-wide text-muted"
+                className="block text-xs font-extrabold text-muted"
               >
                 CPF ou apelido
               </label>
@@ -205,7 +196,7 @@ export default function LoginPage() {
                 }}
                 className={inputClass}
               />
-              <p className="text-[11px] font-semibold text-muted2">
+              <p className="text-xs font-semibold text-muted2">
                 Você pode entrar com seu CPF ou com seu apelido (ex.: gabriel.silva).
               </p>
             </div>
@@ -213,7 +204,7 @@ export default function LoginPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="login-password"
-                className="block text-xs font-extrabold uppercase tracking-wide text-muted"
+                className="block text-xs font-extrabold text-muted"
               >
                 Senha
               </label>

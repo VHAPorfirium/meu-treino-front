@@ -8,10 +8,14 @@ import { authApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { passwordChecklist, validateStrongPassword } from '@/lib/auth/credentials';
 import { triggerHaptic } from '@/lib/haptics';
+import { AppLoading } from '@/components/layout/app-loading';
+import { useGoBack } from '@/lib/navigation/use-go-back';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 export default function TrocarSenhaPage() {
   const { user, loading, logout, completePasswordChange } = useAuth();
   const router = useRouter();
+  const goBack = useGoBack(user ? roleHome(user.role) : '/login');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -26,11 +30,7 @@ export default function TrocarSenhaPage() {
   }, [user, loading, router]);
 
   if (loading || !user) {
-    return (
-      <div className="app-shell items-center justify-center">
-        <p className="text-muted2">Carregando…</p>
-      </div>
-    );
+    return <AppLoading />;
   }
 
   const check = passwordChecklist(newPassword);
@@ -107,7 +107,7 @@ export default function TrocarSenhaPage() {
           className="mt-6 space-y-4 rounded-3xl border border-line bg-card p-6 shadow-soft sm:p-7"
         >
           <div className="space-y-1.5">
-            <label htmlFor="pwd-current" className="block text-xs font-extrabold uppercase tracking-wide text-muted">
+            <label htmlFor="pwd-current" className="block text-xs font-extrabold text-muted">
               Senha atual
             </label>
             <input
@@ -128,7 +128,7 @@ export default function TrocarSenhaPage() {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label htmlFor="pwd-new" className="block text-xs font-extrabold uppercase tracking-wide text-muted">
+              <label htmlFor="pwd-new" className="block text-xs font-extrabold text-muted">
                 Nova senha
               </label>
               <button
@@ -156,7 +156,7 @@ export default function TrocarSenhaPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="pwd-confirm" className="block text-xs font-extrabold uppercase tracking-wide text-muted">
+            <label htmlFor="pwd-confirm" className="block text-xs font-extrabold text-muted">
               Confirmar nova senha
             </label>
             <input
@@ -203,10 +203,10 @@ export default function TrocarSenhaPage() {
             {!user.mustChangePassword ? (
               <button
                 type="button"
-                onClick={() => router.replace(roleHome(user.role))}
+                onClick={goBack}
                 className="text-xs font-extrabold text-muted hover:text-ink"
               >
-                ← Voltar
+                Voltar
               </button>
             ) : (
               <span />
@@ -228,7 +228,7 @@ export default function TrocarSenhaPage() {
 function ChecklistRow({ ok, label }: { ok: boolean; label: string }) {
   return (
     <li className={`flex items-center gap-1.5 ${ok ? 'text-done' : 'text-muted2'}`}>
-      <span aria-hidden="true">{ok ? '✓' : '○'}</span>
+      <NavIcon name={ok ? 'check' : 'circle'} className="h-3.5 w-3.5 shrink-0" strokeWidth={ok ? 3 : 2} />
       <span>{label}</span>
     </li>
   );

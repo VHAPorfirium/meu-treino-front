@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 /** Boundary global de erros inesperados (evita tela branca do Next). */
 export default function GlobalError({
@@ -18,7 +19,7 @@ export default function GlobalError({
   return (
     <div className="app-shell safe-top safe-bottom items-center justify-center px-6 text-center">
       <div className="w-full max-w-sm rounded-3xl border border-line bg-card p-6 shadow-soft">
-        <p className="text-4xl">⚠️</p>
+        <NavIcon name="alert" className="mx-auto h-9 w-9 text-muted" />
         <h1 className="mt-3 font-display text-[22px] font-extrabold text-ink">
           Algo saiu do esperado
         </h1>
@@ -31,7 +32,7 @@ export default function GlobalError({
             onClick={reset}
             className="w-full rounded-2xl bg-brand py-3 text-sm font-extrabold text-white shadow-brand transition active:scale-[0.98]"
           >
-            Tentar novamente
+            Tentar de novo
           </button>
           <Link
             href="/"

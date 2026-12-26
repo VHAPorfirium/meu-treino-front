@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flush, onPendingChange } from '@/lib/offline/queue';
 import { triggerHaptic } from '@/lib/haptics';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 export function ConnectionStatus() {
   const [online, setOnline] = useState(true);
@@ -79,7 +80,7 @@ export function ConnectionStatus() {
             type="button"
             onClick={handleFlush}
             disabled={syncing}
-            className="shrink-0 rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-extrabold text-on-skip transition active:scale-95"
+            className="shrink-0 rounded-full bg-white/20 px-2.5 py-1 text-xs font-extrabold text-on-skip transition active:scale-95"
           >
             {syncing ? 'Verificando…' : 'Tentar agora'}
           </button>
@@ -95,14 +96,14 @@ export function ConnectionStatus() {
             type="button"
             onClick={handleFlush}
             disabled={syncing}
-            className="shrink-0 rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-extrabold text-white transition active:scale-95"
+            className="shrink-0 rounded-full bg-white/20 px-2.5 py-1 text-xs font-extrabold text-white transition active:scale-95"
           >
             Sincronizar
           </button>
         </div>
       ) : justSynced ? (
         <div className="flex items-center justify-center gap-1.5 bg-done px-4 py-1.5 text-xs font-bold text-on-done shadow-sm">
-          <span>✓</span>
+          <NavIcon name="check" strokeWidth={3} />
           <span>Tudo sincronizado! Treino atualizado.</span>
         </div>
       ) : null}

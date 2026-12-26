@@ -114,7 +114,7 @@ export function OneTimePasswordBanner({
           onClick={onConfirmCopied}
           className="shrink-0 rounded-xl bg-inverse px-3 py-1.5 text-xs font-extrabold text-on-inverse transition active:scale-95"
         >
-          {notice.copied ? '✓ Já copiei, ocultar' : 'Já copiei, ocultar'}
+          Já copiei, ocultar
         </button>
       </div>
 
@@ -139,7 +139,7 @@ export function OneTimePasswordBanner({
             onClick={() => void handleCopy()}
             className="rounded-lg bg-brand px-3 py-1 text-xs font-extrabold text-white shadow-brand transition active:scale-95"
           >
-            {notice.copied ? '✓ Acesso copiado' : notice.copyLabel}
+            {notice.copied ? 'Acesso copiado' : notice.copyLabel}
           </button>
         </div>
       </div>
