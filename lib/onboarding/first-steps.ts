@@ -167,11 +167,11 @@ export function buildAdminFirstSteps({
       action: { label: 'Cadastrar personal', onClick: () => onCreateAccount('PERSONAL') },
     },
     {
-      title: 'Cadastrar a portaria (opcional)',
-      description: 'Para a recepção cadastrar alunos e gerar senhas sem depender de você.',
+      title: 'Cadastrar a recepção (opcional)',
+      description: 'Para cadastrarem alunos e gerarem senhas sem depender de você.',
       isDone: receptionCount > 0,
       isOptional: true,
-      action: { label: 'Cadastrar portaria', onClick: () => onCreateAccount('RECEPTION') },
+      action: { label: 'Cadastrar recepção', onClick: () => onCreateAccount('RECEPTION') },
     },
     {
       title: 'Cadastrar o primeiro aluno',

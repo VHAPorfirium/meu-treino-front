@@ -141,7 +141,7 @@ export function AdminOverviewTab({
               Equipe de atendimento
             </p>
             <p className="mt-1 font-display text-xl font-extrabold text-ink">
-              {business.activeReception} portaria · {business.activeAdmins} admin
+              {business.activeReception} recepção · {business.activeAdmins} admin
               {business.activeAdmins === 1 ? '' : 's'}
             </p>
             <p className="mt-0.5 text-xs font-bold text-muted2">

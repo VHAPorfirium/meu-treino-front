@@ -189,7 +189,7 @@ export function AccountManagementPanel({
         { value: 'ALL', label: 'Todos', count: roleCounts.ALL },
         { value: 'TRAINEE', label: 'Alunos', count: roleCounts.TRAINEE },
         { value: 'PERSONAL', label: 'Personais', count: roleCounts.PERSONAL },
-        { value: 'RECEPTION', label: 'Portaria', count: roleCounts.RECEPTION },
+        { value: 'RECEPTION', label: 'Recepção', count: roleCounts.RECEPTION },
         { value: 'ADMIN', label: 'Admins', count: roleCounts.ADMIN },
       ]
     : [
@@ -205,7 +205,7 @@ export function AccountManagementPanel({
           <div>
             <p className="text-xs font-extrabold text-muted2">Gestão de acessos</p>
             <h2 className="font-display text-xl font-extrabold text-ink">
-              Contas de admin, portaria, personal e alunos
+              Contas de admin, recepção, personal e alunos
             </h2>
           </div>
           <button
@@ -430,7 +430,7 @@ export function AccountManagementPanel({
             </span>
             <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-extrabold text-on-inverse sm:inline-flex">
               <NavIcon name={isAdmin ? 'shield' : 'reception'} className="h-3.5 w-3.5" />
-              <span>{isAdmin ? 'Administração' : 'Portaria'}</span>
+              <span>{isAdmin ? 'Administração' : 'Recepção'}</span>
             </span>
           </div>
 
@@ -483,7 +483,7 @@ export function AccountManagementPanel({
                 : 'Cadastro de alunos e suporte operacional'}
             </p>
             <h1 className="font-display text-[26px] font-extrabold leading-tight tracking-tight sm:text-[32px]">
-              {isAdmin ? 'Contas & Sistema' : 'Recepção / Portaria'}
+              {isAdmin ? 'Contas & Sistema' : 'Recepção'}
             </h1>
           </div>
           {/* no primeiro acesso, quem chama para o cadastro é o guia */}
