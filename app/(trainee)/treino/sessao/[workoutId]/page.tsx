@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type {
   LastPerformanceByWorkoutExerciseId,
@@ -35,6 +34,9 @@ import { WorkoutStepBar } from '@/components/workout/workout-step-bar';
 import { nomeExercicio } from '@/lib/exercicios/modo';
 import { summarizeWorkoutProgress } from '@/lib/workout/set-progress';
 import { canStartWorkout } from '@/lib/workout/empty-workout-guard';
+import { saveReturnPoint, takeReturnPoint } from '@/lib/navigation/return-point';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/screen-states';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const FINISH_SECTION_ID = 'finalizar-treino';
 const exerciseSectionId = (workoutExerciseId: string) => `exercicio-${workoutExerciseId}`;
@@ -66,6 +68,7 @@ export default function WorkoutSessionPage() {
   const [log, setLog] = useState<WorkoutLog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hasLoadFailed, setHasLoadFailed] = useState(false);
   // true = a sessão já estava aberta quando a tela carregou (o aluno está voltando)
   const [isResumedSession, setIsResumedSession] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -91,6 +94,7 @@ export default function WorkoutSessionPage() {
     setLoading(true);
     setRascunhoPronto(false);
     setError(null);
+    setHasLoadFailed(false);
     try {
       // envia antes o que ficou marcado sem rede, para a sessão voltar completa
       await flush().catch(() => undefined);
@@ -130,11 +134,9 @@ export default function WorkoutSessionPage() {
       setRascunhoPronto(true);
     } catch (e) {
       if (seq !== loadSeqRef.current) return;
-      setError(
-        e instanceof ApiError
-          ? `Não foi possível carregar o treino (${e.message}).`
-          : 'Sem conexão — o treino não pôde ser carregado.',
-      );
+      // 404 = o treino saiu da lista do aluno; tentar de novo não resolve
+      if (e instanceof ApiError && e.status === 404) setData(null);
+      else setHasLoadFailed(true);
     } finally {
       if (seq === loadSeqRef.current) {
         setLoading(false);
@@ -356,6 +358,14 @@ export default function WorkoutSessionPage() {
   const currentExerciseId = progress.currentExerciseId;
   const currentExercise = workout?.exercises.find((item) => item.id === currentExerciseId);
 
+  // voltando do detalhe de um exercício: cai no exercício em que o aluno estava
+  const areCardsVisible = rascunhoPronto && isLastPerformanceLoaded && Boolean(workout);
+  useEffect(() => {
+    if (!areCardsVisible) return;
+    const returnPoint = takeReturnPoint(workoutId);
+    if (returnPoint) document.getElementById(returnPoint)?.scrollIntoView({ block: 'start' });
+  }, [areCardsVisible, workoutId]);
+
   function scrollToResumePoint() {
     const sectionId = currentExerciseId ? exerciseSectionId(currentExerciseId) : FINISH_SECTION_ID;
     document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -387,7 +397,8 @@ export default function WorkoutSessionPage() {
 
         {pendingOps > 0 && (
           <div className="rounded-2xl border border-line bg-card px-4 py-2.5 text-xs font-semibold text-muted">
-            ⏳ {pendingOps} marcaç{pendingOps > 1 ? 'ões' : 'ão'} salva{pendingOps > 1 ? 's' : ''} no
+            <NavIcon name="clock" className="mr-1 inline-block h-3.5 w-3.5 align-[-2px]" />
+            {pendingOps} marcaç{pendingOps > 1 ? 'ões' : 'ão'} salva{pendingOps > 1 ? 's' : ''} no
             aparelho — envia sozinho quando a rede voltar.{' '}
             <button onClick={() => void flush()} className="underline">
               tentar agora
@@ -395,21 +406,24 @@ export default function WorkoutSessionPage() {
           </div>
         )}
 
-        {loading && <p className="py-10 text-center text-muted2">Carregando…</p>}
+        {loading && <LoadingState rowCount={4} />}
+        {hasLoadFailed && (
+          <ErrorState title="Não deu para carregar o treino" onRetry={() => void load()} />
+        )}
         {error && (
           <p className="rounded-2xl border border-line bg-card p-3 text-center text-sm font-semibold text-brand-ink">
             {error}
           </p>
         )}
 
-        {!loading && !error && !workout && (
-          <div className="py-16 text-center text-muted2">
-            <p className="text-4xl">🔎</p>
-            <p className="mt-2 font-semibold">Treino não encontrado.</p>
-            <Link href="/treino" className="mt-2 inline-block text-sm font-bold text-brand-ink underline">
-              Voltar para o início
-            </Link>
-          </div>
+        {!loading && !hasLoadFailed && !workout && (
+          <EmptyState
+            icon="workouts"
+            title="Este treino não está mais na sua lista"
+            action={{ label: 'Ver meus treinos', href: '/treino/meus' }}
+          >
+            Seu personal pode ter trocado ou desativado o treino.
+          </EmptyState>
         )}
 
         {workout && concluidoHoje && (
@@ -420,11 +434,19 @@ export default function WorkoutSessionPage() {
                 : 'border-gold bg-gold-bg'
             }`}
           >
-            <p className="text-2xl">
-              {progress.completedExercises === progress.totalExercises && progress.totalExercises > 0
-                ? '✅'
-                : '📋'}
-            </p>
+            <NavIcon
+              name={
+                progress.completedExercises === progress.totalExercises && progress.totalExercises > 0
+                  ? 'check'
+                  : 'workouts'
+              }
+              strokeWidth={2.5}
+              className={`mx-auto h-7 w-7 ${
+                progress.completedExercises === progress.totalExercises && progress.totalExercises > 0
+                  ? 'text-done-ink'
+                  : 'text-gold'
+              }`}
+            />
             <p
               className={`mt-1 font-extrabold ${
                 progress.completedExercises === progress.totalExercises && progress.totalExercises > 0
@@ -456,14 +478,14 @@ export default function WorkoutSessionPage() {
               <div className="space-y-3 rounded-2xl border border-line bg-card p-4 text-center">
                 <p className="text-sm font-bold text-brand-ink">{startCheck.reason}</p>
                 <Button className="w-full py-4 text-[17px]" disabled>
-                  ▶ Iniciar treino
+                  Iniciar treino
                 </Button>
               </div>
             );
           }
           return (
             <Button className="w-full py-4 text-[17px]" disabled={busy} onClick={start}>
-              {busy ? 'Iniciando…' : '▶ Iniciar treino'}
+              {busy ? 'Iniciando…' : 'Iniciar treino'}
             </Button>
           );
         })()}
@@ -474,6 +496,7 @@ export default function WorkoutSessionPage() {
           workout?.exercises.map((item) => (
             <div key={item.id} id={exerciseSectionId(item.id)} className="scroll-mt-24">
               <ExerciseCard
+                onOpenDetails={() => saveReturnPoint(workoutId, exerciseSectionId(item.id))}
                 item={item}
                 log={logMap[item.id]}
                 disabled={concluidoHoje}

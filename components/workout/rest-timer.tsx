@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { triggerHaptic } from '@/lib/haptics';
 import { playTimerDoneSound, unlockAudio } from '@/lib/audio';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 /**
  * Timer de descanso mobile multitarefa:
@@ -103,7 +104,7 @@ export function RestTimer({
           }`}
           aria-label="Expandir cronômetro"
         >
-          <span className="text-base">⏱️</span>
+          <NavIcon name="timer" />
           <span className="font-display text-lg font-extrabold tabular-nums">
             {mm}:{ss}
           </span>
@@ -125,8 +126,8 @@ export function RestTimer({
       <div className="rounded-3xl border border-line bg-inverse p-4 text-on-inverse shadow-2xl">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="text-base">⏱️</span>
-            <p className="truncate text-[11px] font-extrabold uppercase tracking-[0.18em] text-on-inverse-muted">
+            <NavIcon name="timer" className="h-4 w-4 shrink-0 text-on-inverse-muted" />
+            <p className="truncate text-xs font-extrabold text-on-inverse-muted">
               {label}
             </p>
           </div>
@@ -149,9 +150,9 @@ export function RestTimer({
                 triggerHaptic('light');
                 onClose();
               }}
-              className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold transition active:scale-95"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 transition active:scale-95"
             >
-              ✕
+              <NavIcon name="close" className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -195,7 +196,7 @@ export function RestTimer({
             }}
             className="flex-1 rounded-xl bg-brand py-2.5 text-sm font-extrabold text-white transition active:scale-95 shadow-brand"
           >
-            {left === 0 ? 'Bora! 💪' : 'Pular →'}
+            {left === 0 ? 'Próxima série' : 'Pular'}
           </button>
         </div>
       </div>

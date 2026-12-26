@@ -24,6 +24,7 @@ import { AlternativesModal } from './alternatives-modal';
 import { SkipModal } from './skip-modal';
 import { triggerHaptic } from '@/lib/haptics';
 import { unlockAudio } from '@/lib/audio';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const STRIPE =
   'repeating-linear-gradient(135deg,rgb(var(--color-chip)) 0 6px,rgb(var(--color-line)) 6px 12px)';
@@ -113,6 +114,7 @@ export function ExerciseCard({
   onRascunho,
   lastPerformance,
   isCurrent = false,
+  onOpenDetails,
 }: {
   item: TodayExercise;
   log?: WorkoutExerciseLog;
@@ -130,6 +132,8 @@ export function ExerciseCard({
   lastPerformance?: LastPerformance;
   /** Exercício da vez: fica destacado e já abre com as séries. */
   isCurrent?: boolean;
+  /** Avisa antes de abrir o detalhe do exercício, para o voltar cair no mesmo card. */
+  onOpenDetails?: () => void;
 }) {
   const [open, setOpen] = useState(isCurrent);
   const [showAlts, setShowAlts] = useState(false);
@@ -418,7 +422,7 @@ export function ExerciseCard({
       <div className="absolute bottom-0 left-0 top-0 w-[5px]" style={{ background: bar }} />
 
       <div className="flex items-center gap-3 p-3 pl-4">
-        <Link href={`/treino/exercicio/${item.exercise.id}`} className="shrink-0">
+        <Link href={`/treino/exercicio/${item.exercise.id}`} onClick={onOpenDetails} className="shrink-0">
           {item.exercise.thumbnailUrl ? (
             <Image
               src={item.exercise.thumbnailUrl}
@@ -435,15 +439,15 @@ export function ExerciseCard({
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <Link href={`/treino/exercicio/${item.exercise.id}`}>
+            <Link href={`/treino/exercicio/${item.exercise.id}`} onClick={onOpenDetails}>
               <p className="text-[16px] font-extrabold leading-tight text-ink">
                 {nomeExercicio(item.exercise)}
               </p>
             </Link>
             <div className="flex shrink-0 items-center gap-1.5">
               {pending && (
-                <span title="Salvo no aparelho — envia quando voltar a rede" className="text-xs">
-                  ⏳
+                <span title="Salvo no aparelho — envia quando voltar a rede" className="text-muted">
+                  <NavIcon name="clock" className="h-4 w-4" />
                 </span>
               )}
               {status && <StatusBadge status={status} label={badgeLabel} />}
@@ -468,7 +472,7 @@ export function ExerciseCard({
                   style={{ width: `${setProgress.percentage}%` }}
                 />
               </div>
-              <span className="text-[11px] font-extrabold tabular-nums text-gold">
+              <span className="text-xs font-extrabold tabular-nums text-gold">
                 {setProgress.progressLabel} séries
               </span>
             </div>
@@ -476,7 +480,8 @@ export function ExerciseCard({
           {lastPerformance && <LastPerformanceLine lastPerformance={lastPerformance} isTimeMode={ehTempo} />}
           {(effectiveReplaced || (status === 'REPLACED' && effectiveActualExerciseId)) && (
             <p className="mt-1 text-xs font-bold text-replace">
-              ⇄ trocado por{' '}
+              <NavIcon name="switch" className="mr-1 inline-block h-3.5 w-3.5 align-[-2px]" />
+              Trocado por{' '}
               <span>
                 {effectiveReplaced ? nomeExercicio(effectiveReplaced) : 'exercício substituto'}
               </span>
@@ -491,38 +496,39 @@ export function ExerciseCard({
           variant="done"
           active={status === 'DONE'}
           disabled={disabled || saving}
-          className="flex-1 whitespace-nowrap px-2 py-3 text-sm font-extrabold"
+          className="flex-1 gap-1.5 whitespace-nowrap px-1.5 py-3 text-sm font-extrabold"
           onClick={handlePrimaryAction}
         >
+          <NavIcon name="check" className="h-4 w-4 shrink-0" strokeWidth={3} />
           {ehTempo || setProgress.isAllSetsDone
-            ? '✓ Feito'
-            : `✓ Série ${Math.min(completedSetsCount + 1, setProgress.prescribedSets)}/${setProgress.prescribedSets}`}
+            ? 'Feito'
+            : `Série ${Math.min(completedSetsCount + 1, setProgress.prescribedSets)}/${setProgress.prescribedSets}`}
         </Button>
         <Button
           variant="skip"
           active={status === 'SKIPPED'}
           disabled={disabled || saving}
-          className="flex-1 whitespace-nowrap px-2 py-3 text-sm font-extrabold"
+          className="flex-1 gap-1.5 whitespace-nowrap px-1.5 py-3 text-sm font-extrabold"
           onClick={() => {
             unlockAudio();
             triggerHaptic('light');
             setShowSkip(true);
           }}
         >
-          ✕ Pular
+          Pular
         </Button>
         <Button
           variant="replace"
           active={status === 'REPLACED'}
           disabled={disabled || saving}
-          className="flex-1 whitespace-nowrap px-2 py-3 text-sm font-extrabold"
+          className="flex-1 gap-1.5 whitespace-nowrap px-1.5 py-3 text-sm font-extrabold"
           onClick={() => {
             unlockAudio();
             triggerHaptic('light');
             setShowAlts(true);
           }}
         >
-          ⇄ Trocar
+          Trocar
         </Button>
       </div>
 
@@ -533,12 +539,13 @@ export function ExerciseCard({
         }}
         className="flex w-full items-center justify-center gap-1.5 border-t border-line py-2.5 text-xs font-bold text-muted2 transition active:bg-chip/50"
       >
+        <NavIcon name={open ? 'chevron-up' : 'chevron-down'} className="h-3.5 w-3.5" />
         <span>
           {open
-            ? '▲ Ocultar séries'
+            ? 'Ocultar séries'
             : ehTempo
-              ? `▼ Tempo${minutos ? ` (${minutos} min)` : ''} / observação`
-              : `▼ Séries (${setProgress.progressLabel}) / observação`}
+              ? `Tempo${minutos ? ` (${minutos} min)` : ''} / observação`
+              : `Séries (${setProgress.progressLabel}) / observação`}
         </span>
       </button>
 
@@ -547,7 +554,7 @@ export function ExerciseCard({
           {/* E10 — cardio/prancha: um bloco de tempo com cronômetro */}
           {ehTempo && (
             <div className="flex items-end gap-2">
-              <label className="flex-1 text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+              <label className="flex-1 text-xs font-extrabold text-muted2">
                 Tempo (min)
                 <input
                   inputMode="decimal"
@@ -582,7 +589,7 @@ export function ExerciseCard({
                 }}
                 className="h-[44px] rounded-xl bg-inverse px-4 text-sm font-extrabold text-on-inverse shadow-sm transition active:scale-95 disabled:bg-chip disabled:text-muted2 disabled:shadow-none"
               >
-                ▶ Cronômetro
+                Cronômetro
               </button>
             </div>
           )}
@@ -591,7 +598,7 @@ export function ExerciseCard({
           <div className={`space-y-2 ${ehTempo ? 'hidden' : ''}`}>
             {/* Atalhos rápidos de carga/repetição para mãos cansadas */}
             <div className="flex flex-wrap items-center justify-between gap-1 pb-1 border-b border-line/60 text-xs">
-              <span className="text-[11px] font-extrabold text-muted2">
+              <span className="text-xs font-extrabold text-muted2">
                 Série #{activeRowIdx + 1}:
               </span>
               <div className="flex flex-wrap items-center gap-1">
@@ -599,7 +606,7 @@ export function ExerciseCard({
                   type="button"
                   disabled={disabled}
                   onClick={() => adjustWeight(-2)}
-                  className="rounded-lg bg-chip px-2 py-1 text-[11px] font-bold text-muted transition active:scale-90 disabled:opacity-40"
+                  className="rounded-lg bg-chip px-2 py-1 text-xs font-bold text-muted transition active:scale-90 disabled:opacity-40"
                 >
                   -2kg
                 </button>
@@ -607,7 +614,7 @@ export function ExerciseCard({
                   type="button"
                   disabled={disabled}
                   onClick={() => adjustWeight(1)}
-                  className="rounded-lg bg-chip px-2 py-1 text-[11px] font-bold text-ink transition active:scale-90 disabled:opacity-40"
+                  className="rounded-lg bg-chip px-2 py-1 text-xs font-bold text-ink transition active:scale-90 disabled:opacity-40"
                 >
                   +1kg
                 </button>
@@ -615,7 +622,7 @@ export function ExerciseCard({
                   type="button"
                   disabled={disabled}
                   onClick={() => adjustWeight(2.5)}
-                  className="rounded-lg bg-chip px-2 py-1 text-[11px] font-bold text-ink transition active:scale-90 disabled:opacity-40"
+                  className="rounded-lg bg-chip px-2 py-1 text-xs font-bold text-ink transition active:scale-90 disabled:opacity-40"
                 >
                   +2.5kg
                 </button>
@@ -623,7 +630,7 @@ export function ExerciseCard({
                   type="button"
                   disabled={disabled}
                   onClick={() => adjustWeight(5)}
-                  className="rounded-lg bg-chip px-2 py-1 text-[11px] font-bold text-ink transition active:scale-90 disabled:opacity-40"
+                  className="rounded-lg bg-chip px-2 py-1 text-xs font-bold text-ink transition active:scale-90 disabled:opacity-40"
                 >
                   +5kg
                 </button>
@@ -632,14 +639,14 @@ export function ExerciseCard({
                   type="button"
                   disabled={disabled}
                   onClick={() => adjustReps(1)}
-                  className="rounded-lg bg-chip px-2 py-1 text-[11px] font-bold text-brand-ink transition active:scale-90 disabled:opacity-40"
+                  className="rounded-lg bg-chip px-2 py-1 text-xs font-bold text-brand-ink transition active:scale-90 disabled:opacity-40"
                 >
                   +1 rep
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-[28px_1fr_1fr_48px] gap-2 px-1 text-[10px] font-extrabold uppercase tracking-wide text-muted2">
+            <div className="grid grid-cols-[28px_1fr_1fr_48px] gap-2 px-1 text-xs font-extrabold text-muted2">
               <span className="text-center">#</span>
               <span>Peso (kg)</span>
               <span>Reps</span>
@@ -701,7 +708,7 @@ export function ExerciseCard({
                           : 'bg-chip text-muted'
                       }`}
                     >
-                      ✓
+                      <NavIcon name="check" className="mx-auto h-5 w-5" strokeWidth={3} />
                     </button>
                   </div>
 
@@ -712,9 +719,9 @@ export function ExerciseCard({
                         type="button"
                         disabled={disabled}
                         onClick={() => copyPreviousRow(i)}
-                        className="text-[11px] font-bold text-brand-ink hover:underline disabled:opacity-40"
+                        className="text-xs font-bold text-brand-ink hover:underline disabled:opacity-40"
                       >
-                        ↳ Repetir série {i} ({rows[i - 1].weight || '0'}kg × {rows[i - 1].reps || '0'} reps)
+                        Repetir série {i} ({rows[i - 1].weight || '0'}kg × {rows[i - 1].reps || '0'} reps)
                       </button>
                     </div>
                   )}
@@ -736,7 +743,7 @@ export function ExerciseCard({
                 }}
                 className="flex-1 rounded-xl bg-chip py-2.5 text-xs font-bold text-ink transition active:scale-95 disabled:opacity-40"
               >
-                + Adicionar série
+                Adicionar série
               </button>
               {rows.length > 1 && (
                 <button
@@ -753,7 +760,7 @@ export function ExerciseCard({
                   }}
                   className="rounded-xl bg-chip px-4 py-2.5 text-xs font-bold text-muted transition active:scale-95 disabled:opacity-40"
                 >
-                  − Remover
+                  Remover
                 </button>
               )}
             </div>
