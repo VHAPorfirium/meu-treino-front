@@ -308,7 +308,7 @@ export function AccountManagementPanel({
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  { value: 'all', label: 'Todos' },
+                  { value: 'all', label: 'Qualquer status' },
                   { value: 'active', label: 'Ativos' },
                   { value: 'inactive', label: 'Inativos' },
                 ] as const

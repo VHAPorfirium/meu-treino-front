@@ -292,11 +292,13 @@ function AlunosContent() {
               >
                 Convidar pelo apelido
               </button>
-              <FormToggleButton
-                label="Novo aluno"
-                isOpen={activePanel === 'create'}
-                onToggle={() => togglePanel('create')}
-              />
+              <div className="order-first md:order-none">
+                <FormToggleButton
+                  label="Novo aluno"
+                  isOpen={activePanel === 'create'}
+                  onToggle={() => togglePanel('create')}
+                />
+              </div>
             </>
           }
         />

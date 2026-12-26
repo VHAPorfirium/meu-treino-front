@@ -77,11 +77,13 @@ export default function ExerciciosPage() {
               <NavIcon name={isShowingOnlyFavorites ? 'star-filled' : 'star'} />
               Favoritos{favorites.data ? ` (${favoriteExercises.length})` : ''}
             </button>
-            <FormToggleButton
-              label="Novo exercício"
-              isOpen={isCreatingExercise}
-              onToggle={() => setIsCreatingExercise((isOpen) => !isOpen)}
-            />
+            <div className="order-first md:order-none">
+              <FormToggleButton
+                label="Novo exercício"
+                isOpen={isCreatingExercise}
+                onToggle={() => setIsCreatingExercise((isOpen) => !isOpen)}
+              />
+            </div>
           </>
         }
       />
