@@ -7,19 +7,19 @@ import { usersApi } from '@/lib/api/endpoints';
 /**
  * Filtro por aluno das telas de acompanhamento (dashboard e evolução).
  *
- * `value === ''` significa **todos os alunos somados**. O aviso existe porque no
- * modo agregado "sequência" e o mapa de frequência mudam de sentido: viram
- * "dias em que alguém treinou", não a constância de uma pessoa.
+ * `value === ''` mostra a visão geral da carteira de alunos; selecionar um
+ * aluno específico abre os indicadores individuais dele.
  *
- * Some da tela quando não há nenhum aluno cadastrado — um filtro de um item só
- * é ruído.
+ * Some da tela quando não há nenhum aluno cadastrado.
  */
 export function FiltroAluno({
   value,
   onChange,
+  hint,
 }: {
   value: string;
   onChange: (userId: string) => void;
+  hint?: string;
 }) {
   const [alunos, setAlunos] = useState<UserSummary[]>([]);
 
@@ -45,10 +45,9 @@ export function FiltroAluno({
           />
         ))}
       </div>
-      {value === '' && alunos.length > 1 && (
+      {value === '' && alunos.length > 0 && (
         <p className="mt-1.5 text-[11px] font-semibold text-muted2">
-          Somando as sessões de todos os alunos — aqui “sequência” e o mapa de
-          frequência querem dizer “dias em que alguém treinou”.
+          {hint ?? 'Toque em um aluno para acompanhar carga, sequência e progresso individual.'}
         </p>
       )}
     </div>

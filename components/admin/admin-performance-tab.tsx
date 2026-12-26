@@ -1,8 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { HttpMetricsSnapshot, RouteMetricSummary } from '@/lib/types';
-import { formatLatencyMs } from '@/lib/admin/formatters';
+import type {
+  AdminOverview,
+  HttpMetricsSnapshot,
+  RouteMetricSummary,
+} from '@/lib/types';
+import { formatLatencyMs, formatUptime } from '@/lib/admin/formatters';
 
 const WINDOW_CHOICES: { value: number; label: string }[] = [
   { value: 60, label: 'Última 1h' },
@@ -18,11 +22,15 @@ function timelineEyebrow(windowMinutes: number): string {
 
 export function AdminPerformanceTab({
   http,
+  database,
+  cache,
   windowMinutes,
   refreshing = false,
   onChangeWindow,
 }: {
   http: HttpMetricsSnapshot;
+  database?: AdminOverview['database'];
+  cache?: AdminOverview['cache'];
   windowMinutes: number;
   refreshing?: boolean;
   onChangeWindow: (minutes: number) => void;
@@ -47,6 +55,52 @@ export function AdminPerformanceTab({
 
   return (
     <div className={`space-y-5 transition-opacity ${refreshing ? 'opacity-70' : ''}`}>
+      {/* Saúde da infraestrutura (API, PostgreSQL, Cache e Memória) */}
+      {database && cache && (
+        <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+                Saúde da infraestrutura
+              </p>
+              <h2 className="font-display text-lg font-extrabold text-ink">
+                API, PostgreSQL, Cache e Memória em tempo real
+              </h2>
+            </div>
+            <span className="rounded-full bg-chip px-3 py-1 text-[11px] font-extrabold text-muted">
+              Node {http.nodeVersion} · Uptime {formatUptime(http.uptimeSeconds)}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <InfraCard
+              label="API HTTP"
+              value="● Operacional"
+              tone="done"
+              detail={`p95 ${formatLatencyMs(http.latencyMs.p95)} · ${http.requests.total} reqs (${http.requests.errorRatePct}% 5xx)`}
+            />
+            <InfraCard
+              label="PostgreSQL"
+              value={database.status === 'ok' ? '● Saudável' : '⚠ Degradado'}
+              tone={database.status === 'ok' ? 'done' : 'skip'}
+              detail={`${formatLatencyMs(database.latencyMs)} · ${database.tableCount} tabelas · ${database.migrationsApplied} mig.`}
+            />
+            <InfraCard
+              label="Cache em memória"
+              value={cache.enabled ? `${cache.taxaAcerto}% hit` : 'Desligado'}
+              tone={cache.enabled ? 'ink' : 'skip'}
+              detail={`${cache.entradas} chaves · ${cache.hits} hits / ${cache.misses} misses`}
+            />
+            <InfraCard
+              label="Memória Node.js"
+              value={`${http.memory.heapUsedMb} MB`}
+              tone="ink"
+              detail={`Heap total ${http.memory.heapTotalMb} MB · RSS ${http.memory.rssMb} MB`}
+            />
+          </div>
+        </section>
+      )}
+
       {/* Seletor de janela + cards de latência */}
       <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -325,5 +379,35 @@ function RouteTable({
         </div>
       )}
     </section>
+  );
+}
+
+function InfraCard({
+  label,
+  value,
+  detail,
+  tone,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  tone: 'done' | 'skip' | 'ink';
+}) {
+  const toneClass =
+    tone === 'done'
+      ? 'text-done'
+      : tone === 'skip'
+        ? 'text-skip'
+        : 'text-ink';
+  return (
+    <div className="rounded-xl border border-line bg-paper p-3.5">
+      <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+        {label}
+      </p>
+      <p className={`mt-1 font-display text-lg font-extrabold ${toneClass}`}>
+        {value}
+      </p>
+      <p className="mt-1 text-xs font-semibold text-muted2">{detail}</p>
+    </div>
   );
 }

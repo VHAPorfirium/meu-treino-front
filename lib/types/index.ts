@@ -307,6 +307,11 @@ export interface PatchExercisePayload {
 
 export interface ProgressSummary {
   sessions: { last30days: number; delta: number; target: number };
+  thisWeek?: {
+    completedSessions: number;
+    activeTrainees: number;
+    todaySessions: number;
+  };
   adherence: {
     pct: number;
     completedExercises: number;
@@ -614,6 +619,9 @@ export interface AdminOverview {
     };
     sessions: {
       today: number;
+      thisWeek?: number;
+      completedThisWeek?: number;
+      activeTraineesThisWeek?: number;
       last7Days: number;
       last30Days: number;
       completedLast30Days: number;

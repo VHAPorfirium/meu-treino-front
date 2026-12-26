@@ -2,28 +2,23 @@
 
 import { useState } from 'react';
 import type { AdminOverview } from '@/lib/types';
-import {
-  formatLatencyMs,
-  formatShortBrDay,
-  formatUptime,
-} from '@/lib/admin/formatters';
+import { formatShortBrDay } from '@/lib/admin/formatters';
+import { computeAdminBusinessSummary } from '@/lib/admin/business-overview';
 
 export function AdminOverviewTab({
   overview,
   onInspectIp,
+  onOpenAccounts,
+  onOpenTechnicalHealth,
 }: {
   overview: AdminOverview;
   onInspectIp: (ip: string) => void;
+  onOpenAccounts?: () => void;
+  onOpenTechnicalHealth?: () => void;
 }) {
-  const { database, cache, http, academy, security } = overview;
+  const { security } = overview;
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
-  const completedRatePct =
-    academy.sessions.last30Days > 0
-      ? Math.round(
-          (academy.sessions.completedLast30Days / academy.sessions.last30Days) *
-            100,
-        )
-      : 0;
+  const business = computeAdminBusinessSummary(overview);
 
   const maxDailyLogins = Math.max(
     1,
@@ -32,217 +27,154 @@ export function AdminOverviewTab({
   const selectedDay =
     security.loginDaily7d.find((d) => d.day === selectedDayKey) ?? null;
 
+  const weeklyWorkoutsDetail = (() => {
+    if (business.workoutsThisWeek === 0) {
+      return business.workoutsThisWeekBasis === 'current_week_completed'
+        ? 'nenhum concluído nesta semana'
+        : 'nenhum registrado nos últimos 7 dias';
+    }
+    const parts: string[] = [];
+    if (business.activeTraineesThisWeek !== null) {
+      parts.push(
+        `${business.activeTraineesThisWeek} ${
+          business.activeTraineesThisWeek === 1 ? 'aluno treinou' : 'alunos treinaram'
+        }`,
+      );
+    }
+    if (business.workoutsToday > 0) {
+      parts.push(`${business.workoutsToday} hoje`);
+    }
+    if (parts.length > 0) return parts.join(' · ');
+    return business.workoutsThisWeekBasis === 'current_week_completed'
+      ? 'concluídos nesta semana'
+      : 'registrados nos últimos 7 dias';
+  })();
+
   return (
     <div className="space-y-5">
-      {/* Saúde da infraestrutura */}
+      {/* 1. Números de negócio da academia em primeiro plano */}
       <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
-              Saúde da infraestrutura
+              Resumo da academia
             </p>
             <h2 className="font-display text-lg font-extrabold text-ink">
-              API, PostgreSQL, Cache e Memória em tempo real
+              Alunos, personais e ritmo de treinos
             </h2>
           </div>
-          <span className="rounded-full bg-chip px-3 py-1 text-[11px] font-extrabold text-muted">
-            Node {http.nodeVersion} · Uptime {formatUptime(http.uptimeSeconds)}
-          </span>
+          {onOpenAccounts && (
+            <button
+              type="button"
+              onClick={onOpenAccounts}
+              className="rounded-xl bg-chip px-3 py-1.5 text-xs font-extrabold text-ink transition hover:bg-chip/80"
+            >
+              Gerenciar contas →
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <InfraCard
-            label="API HTTP"
-            value="● Operacional"
-            tone="done"
-            detail={`p95 ${formatLatencyMs(http.latencyMs.p95)} · ${http.requests.total} reqs (${http.requests.errorRatePct}% 5xx)`}
-          />
-          <InfraCard
-            label="PostgreSQL"
-            value={database.status === 'ok' ? '● Saudável' : '⚠ Degradado'}
-            tone={database.status === 'ok' ? 'done' : 'skip'}
-            detail={`${formatLatencyMs(database.latencyMs)} · ${database.tableCount} tabelas · ${database.migrationsApplied} mig.`}
-          />
-          <InfraCard
-            label="Cache em memória"
-            value={cache.enabled ? `${cache.taxaAcerto}% hit` : 'Desligado'}
-            tone={cache.enabled ? 'ink' : 'skip'}
-            detail={`${cache.entradas} chaves · ${cache.hits} hits / ${cache.misses} misses`}
-          />
-          <InfraCard
-            label="Memória Node.js"
-            value={`${http.memory.heapUsedMb} MB`}
-            tone="ink"
-            detail={`Heap total ${http.memory.heapTotalMb} MB · RSS ${http.memory.rssMb} MB`}
-          />
-        </div>
-      </section>
-
-      {/* Uso global da academia */}
-      <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
-        <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
-          Operação da academia
-        </p>
-        <h2 className="mb-3 font-display text-lg font-extrabold text-ink">
-          Usuários, vínculos e treinos executados
-        </h2>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <MetricTile
-            label="Personais ativos"
-            value={`${academy.users.activeByRole.PERSONAL}/${academy.users.byRole.PERSONAL}`}
-          />
-          <MetricTile
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <BusinessKpiCard
             label="Alunos ativos"
-            value={`${academy.users.activeByRole.TRAINEE}/${academy.users.byRole.TRAINEE}`}
+            value={String(business.activeTrainees)}
+            sub={
+              business.traineesWithoutTrainer > 0
+                ? `de ${business.totalTrainees} cadastrados · ${business.traineesWithoutTrainer} sem personal`
+                : `de ${business.totalTrainees} cadastrados`
+            }
           />
-          <MetricTile
-            label="Sem personal"
-            value={String(academy.links.traineesWithoutTrainer)}
-            tone={academy.links.traineesWithoutTrainer > 0 ? 'skip' : 'done'}
+          <BusinessKpiCard
+            label="Personais ativos"
+            value={String(business.activePersonals)}
+            sub={`de ${business.totalPersonals} cadastrados · ${business.activeLinks} vínculo${business.activeLinks === 1 ? '' : 's'}`}
           />
-          <MetricTile
-            label="Vínculos ativos"
-            value={String(academy.links.active)}
+          <BusinessKpiCard
+            label="Treinos na semana"
+            value={String(business.workoutsThisWeek)}
             tone="done"
+            sub={weeklyWorkoutsDetail}
           />
-          <MetricTile
-            label="Convites pendentes"
-            value={String(academy.links.pending)}
-            tone={academy.links.pending > 0 ? 'brand' : undefined}
-          />
-          <MetricTile
-            label="Portaria / Admins"
-            value={`${academy.users.activeByRole.RECEPTION} / ${academy.users.activeByRole.ADMIN}`}
+          <BusinessKpiCard
+            label="Acessos ao app (7d)"
+            value={String(business.appLogins7d)}
+            sub={`${business.appLogins24h} entrada${business.appLogins24h === 1 ? '' : 's'} nas últimas 24h`}
           />
         </div>
 
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-line bg-paper px-3.5 py-3">
             <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
-              Sessões hoje
+              Acompanhamento com personal
             </p>
-            <p className="mt-1 font-display text-2xl font-extrabold text-ink">
-              {academy.sessions.today}
+            <p className="mt-1 font-display text-xl font-extrabold text-ink">
+              {business.activeLinks} vínculo{business.activeLinks === 1 ? '' : 's'} ativo
+              {business.activeLinks === 1 ? '' : 's'}
+            </p>
+            <p className="mt-0.5 text-xs font-bold text-muted2">
+              {business.pendingLinks > 0
+                ? `${business.pendingLinks} convite${business.pendingLinks === 1 ? '' : 's'} aguardando aceite`
+                : 'Nenhum convite pendente'}
+              {business.traineesWithoutTrainer > 0
+                ? ` · ${business.traineesWithoutTrainer} sem personal`
+                : ''}
             </p>
           </div>
+
           <div className="rounded-xl border border-line bg-paper px-3.5 py-3">
             <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
-              Últimos 7 dias
+              Treinos nos últimos 30 dias
             </p>
-            <p className="mt-1 font-display text-2xl font-extrabold text-ink">
-              {academy.sessions.last7Days}
-            </p>
-          </div>
-          <div className="rounded-xl border border-line bg-paper px-3.5 py-3">
-            <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
-              Últimos 30 dias
-            </p>
-            <p className="mt-1 font-display text-2xl font-extrabold text-ink">
-              {academy.sessions.last30Days}{' '}
+            <p className="mt-1 font-display text-xl font-extrabold text-ink">
+              {business.workoutsLast30Days}{' '}
               <span className="text-xs font-bold text-done">
-                ({completedRatePct}% concluídos)
+                ({business.completionRate30dPct}% concluídos)
               </span>
+            </p>
+            <p className="mt-0.5 text-xs font-bold text-muted2">
+              {business.completedLast30Days} finalizados · {business.workoutsToday} hoje
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-line bg-paper px-3.5 py-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+              Equipe de atendimento
+            </p>
+            <p className="mt-1 font-display text-xl font-extrabold text-ink">
+              {business.activeReception} portaria · {business.activeAdmins} admin
+              {business.activeAdmins === 1 ? '' : 's'}
+            </p>
+            <p className="mt-0.5 text-xs font-bold text-muted2">
+              {overview.academy.users.active} contas ativas no total
             </p>
           </div>
         </div>
       </section>
 
-      {/* Segurança 24h + Gráfico de logins 7d */}
+      {/* 2. Movimentação de acessos ao app e alertas em linguagem de negócio */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
-          <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
-            Segurança (últimas 24h)
-          </p>
-          <h2 className="mb-3 font-display text-lg font-extrabold text-ink">
-            Autenticação, bloqueios e permissões
-          </h2>
-
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            <MetricTile
-              label="Logins realizados"
-              value={String(security.last24h.loginSuccess)}
-              tone="done"
-            />
-            <MetricTile
-              label="Tentativas recusadas"
-              value={String(security.last24h.loginFailure)}
-              tone={security.last24h.loginFailure > 0 ? 'skip' : undefined}
-            />
-            <MetricTile
-              label="Bloqueios temporários"
-              value={String(security.last24h.loginLocked)}
-              tone={security.last24h.loginLocked > 0 ? 'brand' : undefined}
-            />
-            <MetricTile
-              label="Sem permissão"
-              value={String(security.last24h.authzDenied)}
-              tone={security.last24h.authzDenied > 0 ? 'brand' : undefined}
-            />
-            <MetricTile
-              label="Excesso de tentativas"
-              value={String(security.last24h.rateLimitExceeded)}
-              tone={security.last24h.rateLimitExceeded > 0 ? 'skip' : undefined}
-            />
-            <MetricTile
-              label="Trocas de perfil"
-              value={String(security.last24h.profileSwitched)}
-            />
-          </div>
-
-          {overview.scope === 'platform' && security.topSuspiciousIps24h.length > 0 && (
-            <div className="mt-4 space-y-2 border-t border-line pt-3">
-              <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
-                IPs com eventos de alerta (24h)
-              </p>
-              {security.topSuspiciousIps24h.map((item) => (
-                <div
-                  key={item.ip}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3 py-2"
-                >
-                  <span className="min-w-0 select-text break-all font-mono text-xs font-bold text-ink">
-                    {item.ip}
-                  </span>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="rounded-full bg-skip-bg px-2 py-0.5 text-[11px] font-extrabold text-skip">
-                      {item.count} alerta{item.count > 1 ? 's' : ''}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onInspectIp(item.ip)}
-                      className="text-xs font-extrabold text-brand-ink hover:underline"
-                    >
-                      Ver logs →
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
         <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
-                Tendência 7 dias
+                Movimento nos últimos 7 dias
               </p>
               <h2 className="font-display text-lg font-extrabold text-ink">
-                Logins: sucesso × falha × bloqueio
+                Acessos ao aplicativo por dia
               </h2>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-bold text-muted2">
               <span className="flex items-center gap-1">
                 <span className="inline-block h-2.5 w-2.5 rounded-full bg-done" />
-                OK
+                Entradas
               </span>
               <span className="flex items-center gap-1">
                 <span className="inline-block h-2.5 w-2.5 rounded-full bg-skip" />
-                Falha
+                Recusados
               </span>
               <span className="flex items-center gap-1">
                 <span className="inline-block h-2.5 w-2.5 rounded-full bg-brand" />
-                Bloqueio
+                Bloqueios
               </span>
             </div>
           </div>
@@ -256,7 +188,7 @@ export function AdminOverviewTab({
               const failureShare = total > 0 ? (day.failure / total) * 100 : 0;
               const successShare = total > 0 ? (day.success / total) * 100 : 0;
               const isSelected = selectedDayKey === day.day;
-              const label = `${formatShortBrDay(day.day)}: ${day.success} OK, ${day.failure} falha, ${day.locked} bloqueio`;
+              const label = `${formatShortBrDay(day.day)}: ${day.success} entradas, ${day.failure} recusados, ${day.locked} bloqueios`;
               return (
                 <button
                   key={day.day}
@@ -321,48 +253,155 @@ export function AdminOverviewTab({
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3 py-2 text-xs font-bold">
               <span className="text-ink">{formatShortBrDay(selectedDay.day)}</span>
               <div className="flex flex-wrap items-center gap-3">
-                <span className="text-done-ink">{selectedDay.success} OK</span>
-                <span className="text-skip">{selectedDay.failure} falha{selectedDay.failure === 1 ? '' : 's'}</span>
-                <span className="text-brand-ink">{selectedDay.locked} bloqueio{selectedDay.locked === 1 ? '' : 's'}</span>
+                <span className="text-done-ink">
+                  {selectedDay.success} entrada{selectedDay.success === 1 ? '' : 's'}
+                </span>
+                <span className="text-skip">
+                  {selectedDay.failure} recusado{selectedDay.failure === 1 ? '' : 's'}
+                </span>
+                <span className="text-brand-ink">
+                  {selectedDay.locked} bloqueio{selectedDay.locked === 1 ? '' : 's'}
+                </span>
               </div>
             </div>
           ) : (
             <p className="mt-2 text-center text-[11px] font-semibold text-muted2">
-              Toque em um dia para ver o detalhamento de logins.
+              Toque em um dia para ver o detalhamento de acessos.
             </p>
           )}
         </section>
+
+        <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
+          <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+            Proteção das contas (últimas 24h)
+          </p>
+          <h2 className="mb-3 font-display text-lg font-extrabold text-ink">
+            Entradas, senhas recusadas e bloqueios
+          </h2>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <MetricTile
+              label="Entradas no app"
+              value={String(security.last24h.loginSuccess)}
+              tone="done"
+            />
+            <MetricTile
+              label="Senhas recusadas"
+              value={String(security.last24h.loginFailure)}
+              tone={security.last24h.loginFailure > 0 ? 'skip' : undefined}
+            />
+            <MetricTile
+              label="Contas bloqueadas"
+              value={String(security.last24h.loginLocked)}
+              tone={security.last24h.loginLocked > 0 ? 'brand' : undefined}
+            />
+            <MetricTile
+              label="Acessos sem permissão"
+              value={String(security.last24h.authzDenied)}
+              tone={security.last24h.authzDenied > 0 ? 'brand' : undefined}
+            />
+            <MetricTile
+              label="Excesso de tentativas"
+              value={String(security.last24h.rateLimitExceeded)}
+              tone={security.last24h.rateLimitExceeded > 0 ? 'skip' : undefined}
+            />
+            <MetricTile
+              label="Trocas de perfil"
+              value={String(security.last24h.profileSwitched)}
+            />
+          </div>
+
+          {overview.scope === 'platform' && security.topSuspiciousIps24h.length > 0 && (
+            <div className="mt-4 space-y-2 border-t border-line pt-3">
+              <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+                IPs com eventos de alerta (24h)
+              </p>
+              {security.topSuspiciousIps24h.map((item) => (
+                <div
+                  key={item.ip}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3 py-2"
+                >
+                  <span className="min-w-0 select-text break-all font-mono text-xs font-bold text-ink">
+                    {item.ip}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="rounded-full bg-skip-bg px-2 py-0.5 text-[11px] font-extrabold text-skip">
+                      {item.count} alerta{item.count > 1 ? 's' : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onInspectIp(item.ip)}
+                      className="text-xs font-extrabold text-brand-ink hover:underline"
+                    >
+                      Ver auditoria →
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
+
+      {/* 3. Saúde técnica em segundo plano, sem jargão técnico na primeira tela */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3.5 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-extrabold ${
+              business.systemHealth.status === 'healthy'
+                ? 'bg-done-bg text-done-ink'
+                : 'bg-skip-bg text-skip'
+            }`}
+          >
+            {business.systemHealth.status === 'healthy' ? '● ' : '⚠ '}
+            {business.systemHealth.label}
+          </span>
+          <p className="min-w-0 text-xs font-semibold text-muted2">
+            {business.systemHealth.summary}
+          </p>
+        </div>
+        {onOpenTechnicalHealth && (
+          <button
+            type="button"
+            onClick={onOpenTechnicalHealth}
+            className="shrink-0 text-xs font-extrabold text-brand-ink hover:underline"
+          >
+            Ver saúde técnica →
+          </button>
+        )}
+      </section>
     </div>
   );
 }
 
-function InfraCard({
+function BusinessKpiCard({
   label,
   value,
-  detail,
+  sub,
   tone,
 }: {
   label: string;
   value: string;
-  detail: string;
-  tone: 'done' | 'skip' | 'ink';
+  sub: string;
+  tone?: 'done' | 'skip' | 'brand';
 }) {
   const toneClass =
     tone === 'done'
       ? 'text-done'
       : tone === 'skip'
         ? 'text-skip'
-        : 'text-ink';
+        : tone === 'brand'
+          ? 'text-brand-ink'
+          : 'text-ink';
   return (
-    <div className="rounded-xl border border-line bg-paper p-3.5">
+    <div className="rounded-xl border border-line bg-paper p-3.5 sm:p-4">
       <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
         {label}
       </p>
-      <p className={`mt-1 font-display text-lg font-extrabold ${toneClass}`}>
+      <p className={`mt-1.5 font-display text-[28px] font-extrabold leading-none sm:text-[32px] ${toneClass}`}>
         {value}
       </p>
-      <p className="mt-1 text-xs font-semibold text-muted2">{detail}</p>
+      <p className="mt-1.5 text-xs font-semibold text-muted2">{sub}</p>
     </div>
   );
 }

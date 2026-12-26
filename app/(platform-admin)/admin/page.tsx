@@ -21,9 +21,9 @@ import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
 
 const TABS: { value: AdminTab; label: string; icon: NavIconName }[] = [
   { value: 'overview', label: 'Visão Geral', icon: 'overview' },
-  { value: 'performance', label: 'Performance', icon: 'performance' },
-  { value: 'audit', label: 'Auditoria', icon: 'audit' },
   { value: 'accounts', label: 'Contas & Equipe', icon: 'accounts' },
+  { value: 'audit', label: 'Auditoria', icon: 'audit' },
+  { value: 'performance', label: 'Saúde técnica', icon: 'performance' },
 ];
 
 function isSafeHttpUrl(url: string | null | undefined): url is string {
@@ -78,7 +78,7 @@ function PlatformAdminPageContent() {
         setError(
           err instanceof ApiError
             ? err.message
-            : 'Não foi possível carregar os indicadores de observabilidade.',
+            : 'Não foi possível carregar os indicadores da academia.',
         );
       } finally {
         if (seq === requestSeqRef.current) {
@@ -189,7 +189,7 @@ function PlatformAdminPageContent() {
           <div className="flex flex-wrap items-end justify-between gap-3 pb-4">
             <div className="min-w-0">
               <p className="text-[13px] font-bold text-muted2">
-                Observabilidade, performance, auditoria e equipe
+                Indicadores da academia, equipe, auditoria e saúde técnica
               </p>
               <h1 className="font-display text-[26px] font-extrabold leading-tight tracking-tight sm:text-[32px]">
                 Painel Administrativo
@@ -271,17 +271,24 @@ function PlatformAdminPageContent() {
           loading &&
           !overview && (
             <p className="py-12 text-center text-sm font-semibold text-muted2">
-              Carregando telemetria do sistema…
+              Carregando indicadores da academia…
             </p>
           )}
 
         {activeTab === 'overview' && overview && (
-          <AdminOverviewTab overview={overview} onInspectIp={handleInspectIp} />
+          <AdminOverviewTab
+            overview={overview}
+            onInspectIp={handleInspectIp}
+            onOpenAccounts={() => selectTab('accounts')}
+            onOpenTechnicalHealth={() => selectTab('performance')}
+          />
         )}
 
         {activeTab === 'performance' && overview && (
           <AdminPerformanceTab
             http={overview.http}
+            database={overview.database}
+            cache={overview.cache}
             windowMinutes={windowMinutes}
             refreshing={refreshing}
             onChangeWindow={(mins) => setWindowMinutes(mins)}
