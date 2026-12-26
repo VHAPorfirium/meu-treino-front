@@ -86,7 +86,7 @@ export function Sidebar() {
             onClick={toggleTheme}
             aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
             title="Alternar modo claro / escuro"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-on-inverse transition hover:bg-white/15 active:scale-90"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-on-inverse transition hover:bg-white/15 active:scale-90"
           >
             <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
           </button>
@@ -162,7 +162,7 @@ export function Sidebar() {
             <button
               type="button"
               onClick={() => void logout()}
-              className="text-xs font-bold text-on-inverse-muted hover:text-on-inverse"
+              className="min-h-[44px] px-2 text-[13px] font-bold text-on-inverse-muted hover:text-on-inverse"
             >
               Sair
             </button>
@@ -183,7 +183,7 @@ export function Sidebar() {
                 type="button"
                 disabled={switching}
                 onClick={() => void handleSwitch(p.role)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 py-1.5 text-xs font-bold text-on-inverse transition active:scale-95 disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 min-h-[44px] text-[13px] font-bold text-on-inverse transition active:scale-95 disabled:opacity-50"
               >
                 <NavIcon name="switch" className="h-3.5 w-3.5" />
                 <span>{roleLabel(p.role)}</span>
@@ -194,14 +194,14 @@ export function Sidebar() {
               onClick={toggleTheme}
               aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
               title="Alternar modo claro / escuro"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-on-inverse transition active:scale-90"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-on-inverse transition active:scale-90"
             >
               <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => void logout()}
-              className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-on-inverse transition active:scale-95"
+              className="shrink-0 rounded-full bg-white/10 px-3 min-h-[44px] text-[13px] font-bold text-on-inverse transition active:scale-95"
             >
               Sair
             </button>

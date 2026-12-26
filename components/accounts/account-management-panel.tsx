@@ -441,7 +441,7 @@ export function AccountManagementPanel({
                 type="button"
                 disabled={switching}
                 onClick={() => void handleSwitch(p.role)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-on-inverse transition hover:bg-white/15 active:scale-95 disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-3 min-h-[44px] text-[13px] font-extrabold text-on-inverse transition hover:bg-white/15 active:scale-95 disabled:opacity-50"
               >
                 <NavIcon name="switch" className="h-3.5 w-3.5" />
                 <span>{roleLabel(p.role)}</span>
@@ -451,7 +451,7 @@ export function AccountManagementPanel({
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-on-inverse transition hover:bg-white/15 active:scale-90"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-on-inverse transition hover:bg-white/15 active:scale-90"
             >
               <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
             </button>
@@ -465,7 +465,7 @@ export function AccountManagementPanel({
                 dismissOneTimePassword();
                 void logout();
               }}
-              className="shrink-0 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-on-inverse transition hover:bg-white/15 active:scale-95"
+              className="shrink-0 rounded-full bg-white/10 px-3.5 min-h-[44px] text-[13px] font-bold text-on-inverse transition hover:bg-white/15 active:scale-95"
             >
               Sair
             </button>
