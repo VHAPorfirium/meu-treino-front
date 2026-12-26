@@ -22,6 +22,8 @@ import type {
   ProgramAchievement,
   ProgressPhoto,
   ProgressSummary,
+  Reschedule,
+  RescheduleOccurrence,
   Role,
   TodayResponse,
   TrainerNote,
@@ -267,6 +269,21 @@ export const workoutsApi = {
     api.delete<{ ok: boolean }>(`/workouts/${workoutId}/exercises/${weId}`),
   reorder: (workoutId: string, items: { workoutExerciseId: string; order: number }[]) =>
     api.patch<{ ok: boolean }>(`/workouts/${workoutId}/exercises/reorder`, { items }),
+};
+
+export const reschedulesApi = {
+  /** Remarcações recentes e futuras do próprio aluno. */
+  mine: () => api.get<Reschedule[]>('/workout-reschedules'),
+  /** PERSONAL — de um aluno com vínculo ativo. */
+  ofTrainee: (traineeId: string) =>
+    api.get<Reschedule[]>(`/workout-reschedules/trainee/${traineeId}`),
+  /** O que dá para remarcar do treino e para quais dias. */
+  options: (workoutId: string) =>
+    api.get<{ occurrences: RescheduleOccurrence[] }>(`/workout-reschedules/options/${workoutId}`),
+  /** Remarca; se a mesma vez já estava remarcada, só troca o dia. */
+  save: (reschedule: Omit<Reschedule, 'id'>) =>
+    api.post<Reschedule>('/workout-reschedules', reschedule),
+  undo: (rescheduleId: string) => api.delete<{ ok: boolean }>(`/workout-reschedules/${rescheduleId}`),
 };
 
 function historyQueryString(opts?: {

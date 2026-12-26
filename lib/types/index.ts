@@ -268,6 +268,29 @@ export interface Workout {
   program?: ProgramReference | null;
 }
 
+/** Uma vez do treino que o aluno mudou de dia. Dias em 'YYYY-MM-DD'; a rotina não muda. */
+export interface Reschedule {
+  id: string;
+  workoutId: string;
+  originalDayKey: string;
+  scheduledDayKey: string;
+}
+
+export interface RescheduleTargetDay {
+  dayKey: string;
+  /** Outros treinos do aluno que já caem neste dia. */
+  otherWorkoutNames: string[];
+}
+
+/** Uma vez do treino que ainda pode mudar de dia. */
+export interface RescheduleOccurrence {
+  originalDayKey: string;
+  /** Igual ao original quando ainda não foi remarcada. */
+  scheduledDayKey: string;
+  rescheduleId: string | null;
+  targetDays: RescheduleTargetDay[];
+}
+
 export interface WorkoutExerciseItem {
   id: string;
   order: number;
@@ -337,7 +360,10 @@ export interface ProgressSummary {
 
 export interface HistoryEntry {
   id: string;
+  /** Quando o aluno treinou de verdade, mesmo se o treino foi remarcado. */
   date: string;
+  /** Dia da rotina de onde o treino foi remarcado. */
+  rescheduledFromDayKey?: string | null;
   completed: boolean;
   workout: { id: string; name: string; program?: ProgramReference | null };
   user: { id: string; name: string };
