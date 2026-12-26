@@ -6,8 +6,7 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { roleLabel, userHome } from '@/lib/auth/storage';
 import {
   formatLoginIdentifierInput,
-  isCpfLikeInput,
-  isValidCpf,
+  validateLoginIdentifier,
 } from '@/lib/auth/credentials';
 import type { ProfileChoice, Role } from '@/lib/types';
 import { ApiError } from '@/lib/api/client';
@@ -49,15 +48,10 @@ export default function LoginPage() {
     if (busy) return;
     unlockAudio();
 
-    const trimmedId = identifier.trim();
-    if (!trimmedId) {
+    const idCheck = validateLoginIdentifier(identifier);
+    if (!idCheck.valid) {
       triggerHaptic('warning');
-      setError('Informe seu CPF (ou apelido de acesso).');
-      return;
-    }
-    if (isCpfLikeInput(trimmedId) && !isValidCpf(trimmedId)) {
-      triggerHaptic('warning');
-      setError('CPF inválido. Confira os 11 dígitos.');
+      setError(idCheck.error);
       return;
     }
     if (!password) {
@@ -70,7 +64,7 @@ export default function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      const result = await login(trimmedId, password, selectedRole);
+      const result = await login(idCheck.identifier, password, selectedRole);
       if (result.requiresProfileSelection) {
         triggerHaptic('light');
         setProfileChoices(result.profiles);
@@ -130,7 +124,7 @@ export default function LoginPage() {
           <p className="mt-1.5 text-sm font-semibold text-muted2">
             {profileChoices
               ? 'Seu CPF está vinculado a mais de um perfil. Como deseja entrar agora?'
-              : 'Entre com seu CPF e senha — seu perfil é identificado automaticamente.'}
+              : 'Entre com seu CPF ou apelido e senha — seu perfil é identificado automaticamente.'}
           </p>
         </div>
 
@@ -191,7 +185,7 @@ export default function LoginPage() {
                 htmlFor="login-identifier"
                 className="block text-xs font-extrabold uppercase tracking-wide text-muted"
               >
-                CPF
+                CPF ou apelido
               </label>
               <input
                 id="login-identifier"
@@ -202,7 +196,7 @@ export default function LoginPage() {
                 autoCorrect="off"
                 spellCheck={false}
                 inputMode="text"
-                placeholder="000.000.000-00"
+                placeholder="000.000.000-00 ou seu.apelido"
                 value={identifier}
                 disabled={busy}
                 onChange={(e) => {
@@ -212,7 +206,7 @@ export default function LoginPage() {
                 className={inputClass}
               />
               <p className="text-[11px] font-semibold text-muted2">
-                Conta antiga ainda sem CPF? Digite seu apelido de acesso (ex.: victor.personal).
+                Você pode entrar com seu CPF ou com seu apelido (ex.: gabriel.silva).
               </p>
             </div>
 

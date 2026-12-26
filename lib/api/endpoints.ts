@@ -37,7 +37,7 @@ import type {
 const TTL_USUARIOS = 60 * 1000;
 
 export const authApi = {
-  // Login O(1) por CPF (ou apelido legado v1.0) + senha forte (+ role opcional p/ CPF duplo).
+  // Login O(1) por CPF ou apelido + senha forte (+ role opcional p/ CPF duplo).
   login: (identifier: string, password: string, role?: Role) =>
     api.post<LoginResponse>('/auth/login', {
       identifier,

@@ -8,6 +8,7 @@ import {
   normalizeCpf,
   passwordChecklist,
   suggestUsernameFromName,
+  validateLoginIdentifier,
   validateStrongPassword,
 } from './credentials';
 
@@ -21,10 +22,34 @@ describe('credentials — CPF, senha forte e username', () => {
     expect(normalizeCpf('529.982.247-25')).toBe('52998224725');
   });
 
-  it('formata campo de login como CPF quando numérico e preserva apelido legado quando alfabético', () => {
+  it('formata campo de login como CPF quando numérico e preserva apelido (com ou sem @) quando alfabético', () => {
     expect(formatLoginIdentifierInput('52998224725')).toBe('529.982.247-25');
     expect(formatLoginIdentifierInput('victor.hugo')).toBe('victor.hugo');
+    expect(formatLoginIdentifierInput('@gabriel.silva')).toBe('@gabriel.silva');
     expect(formatLoginIdentifierInput('admin')).toBe('admin');
+  });
+
+  it('valida identificador de login aceitando CPF válido ou apelido e rejeitando vazio ou CPF inválido', () => {
+    expect(validateLoginIdentifier('529.982.247-25')).toEqual({
+      valid: true,
+      identifier: '529.982.247-25',
+    });
+    expect(validateLoginIdentifier('gabriel.silva')).toEqual({
+      valid: true,
+      identifier: 'gabriel.silva',
+    });
+    expect(validateLoginIdentifier('  @gabriel.silva  ')).toEqual({
+      valid: true,
+      identifier: '@gabriel.silva',
+    });
+    expect(validateLoginIdentifier('   ')).toEqual({
+      valid: false,
+      error: 'Informe seu CPF ou apelido.',
+    });
+    expect(validateLoginIdentifier('529.982.247-26')).toEqual({
+      valid: false,
+      error: 'CPF inválido. Confira os 11 dígitos.',
+    });
   });
 
   it('valida CPF com módulo 11 e rejeita repetições e dígitos incorretos', () => {
