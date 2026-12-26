@@ -1,28 +1,11 @@
 'use client';
 
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Role, UserSummary } from '@/lib/types';
 import { usersApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/auth-context';
 import { roleLabel } from '@/lib/auth/storage';
-import {
-  formatCpfInput,
-  generateStrongPassword,
-  isValidCpf,
-  isValidUsername,
-  normalizeUsername,
-  passwordChecklist,
-  suggestUsernameFromName,
-  validateStrongPassword,
-} from '@/lib/auth/credentials';
 import { applyThemePreference, readInitialIsDark } from '@/lib/theme';
 import {
   computeAccountFilterSummary,
@@ -34,18 +17,17 @@ import {
   OneTimePasswordBanner,
   useOneTimePassword,
 } from '@/components/ui/one-time-password-banner';
-import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
+import { NavIcon } from '@/components/ui/nav-icons';
+import { CreateAccountForm } from './create-account-form';
+import { EditAccountForm } from './edit-account-form';
+import { ResetPasswordForm } from './reset-password-form';
 import { useAsyncData } from '@/lib/hooks/use-async-data';
 import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/screen-states';
 
 type PanelMode = 'ADMIN' | 'RECEPTION';
 
-const ADMIN_ROLE_OPTIONS: { value: Role; label: string; icon: NavIconName }[] = [
-  { value: 'TRAINEE', label: 'Aluno', icon: 'catalog' },
-  { value: 'PERSONAL', label: 'Personal', icon: 'students' },
-  { value: 'RECEPTION', label: 'Portaria', icon: 'reception' },
-  { value: 'ADMIN', label: 'Administrador', icon: 'shield' },
-];
+const ADMIN_CREATABLE_ROLES: Role[] = ['TRAINEE', 'PERSONAL', 'RECEPTION', 'ADMIN'];
+const RECEPTION_CREATABLE_ROLES: Role[] = ['TRAINEE'];
 
 function roleBadgeStyle(role: Role): string {
   switch (role) {
@@ -71,16 +53,18 @@ export function AccountManagementPanel({
   headerExtra,
   embedded = false,
   refreshSignal = 0,
+  roleToCreate,
   onAccountsChanged,
 }: {
   mode: PanelMode;
   headerExtra?: ReactNode;
   embedded?: boolean;
   refreshSignal?: number;
+  /** Já abre o cadastro deste perfil. */
+  roleToCreate?: Role;
   onAccountsChanged?: () => void;
 }) {
-  const { user, linkedProfiles, switchProfile, logout, refreshUserSession } =
-    useAuth();
+  const { user, linkedProfiles, switchProfile, logout, refreshUserSession } = useAuth();
   const loadedAccounts = useAsyncData(listAccounts);
   const { setData: setAccounts, reload: reloadAccounts } = loadedAccounts;
   const accounts = useMemo(() => loadedAccounts.data ?? [], [loadedAccounts.data]);
@@ -88,7 +72,7 @@ export function AccountManagementPanel({
   const [searchText, setSearchText] = useState('');
   const [roleFilter, setRoleFilter] = useState<AccountRoleFilter>('ALL');
   const [statusFilter, setStatusFilter] = useState<AccountStatusFilter>('all');
-  const [isCreating, setIsCreating] = useState(false);
+  const [isCreating, setIsCreating] = useState(roleToCreate !== undefined);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const oneTimePassword = useOneTimePassword();
@@ -98,15 +82,12 @@ export function AccountManagementPanel({
 
   const isAdmin = mode === 'ADMIN';
 
-  const showError = useCallback(
-    (message: string | null) => {
-      if (message) {
-        setBanner(null);
-      }
-      setErrorMessage(message);
-    },
-    [],
-  );
+  const showError = useCallback((message: string | null) => {
+    if (message) {
+      setBanner(null);
+    }
+    setErrorMessage(message);
+  }, []);
 
   const showBanner = useCallback(
     (message: string | null) => {
@@ -176,8 +157,7 @@ export function AccountManagementPanel({
     [accounts, searchText, statusFilter, roleFilter],
   );
 
-  const { visibleAccounts, hasActiveFilter, totalAll, roleCounts, kpis } =
-    filterSummary;
+  const { visibleAccounts, hasActiveFilter, totalAll, roleCounts, kpis } = filterSummary;
 
   // zero só aparece quando é zero de verdade, não enquanto a lista não chegou
   const formatCount = (count: number) => (isUnknown ? '–' : String(count));
@@ -207,9 +187,7 @@ export function AccountManagementPanel({
       {embedded && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-extrabold text-muted2">
-              Gestão de acessos
-            </p>
+            <p className="text-xs font-extrabold text-muted2">Gestão de acessos</p>
             <h2 className="font-display text-xl font-extrabold text-ink">
               Contas de admin, portaria, personal e alunos
             </h2>
@@ -249,160 +227,168 @@ export function AccountManagementPanel({
         />
       </div>
 
-        {errorMessage && (
-          <Notice tone="error" onDismiss={() => setErrorMessage(null)}>
-            {errorMessage}
-          </Notice>
-        )}
+      {errorMessage && (
+        <Notice tone="error" onDismiss={() => setErrorMessage(null)}>
+          {errorMessage}
+        </Notice>
+      )}
 
-        {oneTimePassword.notice && (
-          <OneTimePasswordBanner
-            notice={oneTimePassword.notice}
-            onToggleReveal={oneTimePassword.toggleReveal}
-            onMarkCopied={oneTimePassword.markCopied}
-            onConfirmCopied={oneTimePassword.confirmCopied}
+      {oneTimePassword.notice && (
+        <OneTimePasswordBanner
+          notice={oneTimePassword.notice}
+          onToggleReveal={oneTimePassword.toggleReveal}
+          onMarkCopied={oneTimePassword.markCopied}
+          onConfirmCopied={oneTimePassword.confirmCopied}
+        />
+      )}
+
+      {banner && (
+        <Notice tone="success" onDismiss={() => setBanner(null)}>
+          {banner}
+        </Notice>
+      )}
+
+      {isCreating && (
+        <CreateAccountForm
+          title={isAdmin ? 'Nova conta' : 'Novo aluno'}
+          description={
+            isAdmin
+              ? undefined
+              : 'Depois do cadastro, passe o @apelido ao personal para ele convidar o aluno.'
+          }
+          availableRoles={isAdmin ? ADMIN_CREATABLE_ROLES : RECEPTION_CREATABLE_ROLES}
+          initialRole={roleToCreate}
+          onCancel={() => setIsCreating(false)}
+          onCreated={async (created, temporaryPassword) => {
+            setIsCreating(false);
+            await reloadAccounts();
+            onAccountsChanged?.();
+            setErrorMessage(null);
+            setBanner(null);
+            oneTimePassword.show({
+              headline: `Conta criada: ${created.name} (@${created.username} · ${roleLabel(created.role)})`,
+              username: created.username,
+              temporaryPassword,
+              copyLabel: 'Copiar acesso',
+            });
+          }}
+        />
+      )}
+
+      {/* Busca + filtros */}
+      <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <input
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder="Buscar por nome, @apelido ou final do CPF"
+            className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { value: 'all', label: 'Todos' },
+                { value: 'active', label: 'Ativos' },
+                { value: 'inactive', label: 'Inativos' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setStatusFilter(opt.value)}
+                className={`rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+                  statusFilter === opt.value
+                    ? 'bg-inverse text-on-inverse'
+                    : 'bg-chip text-muted hover:text-ink'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-extrabold text-muted hover:text-ink"
+              >
+                Limpar
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {roleFilterChoices.map((choice) => (
+            <button
+              key={choice.value}
+              type="button"
+              onClick={() => setRoleFilter(choice.value)}
+              className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+                roleFilter === choice.value
+                  ? 'bg-brand text-white shadow-brand'
+                  : 'bg-chip text-muted hover:text-ink'
+              }`}
+            >
+              {choice.label}
+              {isUnknown ? '' : ` (${choice.count})`}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Lista de contas */}
+      <section className="scroll-mt-24 space-y-2.5">
+        {loadedAccounts.hasFailed && (
+          <ErrorState
+            title="Não deu para carregar os cadastros"
+            onRetry={() => void reloadAccounts()}
           />
         )}
-
-        {banner && (
-          <Notice tone="success" onDismiss={() => setBanner(null)}>
-            {banner}
-          </Notice>
-        )}
-
-        {isCreating && (
-          <CreateAccountForm
+        {isUnknown && !loadedAccounts.hasFailed && <LoadingState rowCount={5} />}
+        {!isUnknown &&
+          visibleAccounts.length === 0 &&
+          (hasActiveFilter ? (
+            <EmptyState
+              icon="search"
+              title="Nenhuma conta com esses filtros"
+              action={{ label: 'Limpar filtros', onClick: clearFilters }}
+            >
+              Confira o nome, o @apelido ou o final do CPF.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon="accounts"
+              title="Nenhum cadastro ainda"
+              action={{
+                label: isAdmin ? 'Nova conta' : 'Novo aluno',
+                onClick: () => setIsCreating(true),
+              }}
+            >
+              As contas criadas aparecem aqui.
+            </EmptyState>
+          ))}
+        {visibleAccounts.map((account) => (
+          <AccountRow
+            key={account.id}
+            account={account}
             isAdmin={isAdmin}
-            onCancel={() => setIsCreating(false)}
-            onCreated={async (created, temporaryPassword) => {
-              setIsCreating(false);
-              await reloadAccounts();
-              onAccountsChanged?.();
+            isSelf={account.id === user?.userId}
+            onUpdated={handleAccountUpdated}
+            onFeedback={(message) => showBanner(message)}
+            onTemporaryPasswordIssued={(target, temporaryPassword) => {
               setErrorMessage(null);
               setBanner(null);
               oneTimePassword.show({
-                headline: `Conta criada: ${created.name} (@${created.username} · ${roleLabel(created.role)})`,
-                username: created.username,
+                headline: `Senha de ${target.name} redefinida`,
+                username: target.username,
                 temporaryPassword,
                 copyLabel: 'Copiar acesso',
               });
             }}
+            onError={showError}
           />
-        )}
-
-        {/* Busca + filtros */}
-        <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <input
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Buscar por nome, @apelido ou final do CPF"
-              className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none"
-            />
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { value: 'all', label: 'Todos' },
-                  { value: 'active', label: 'Ativos' },
-                  { value: 'inactive', label: 'Inativos' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setStatusFilter(opt.value)}
-                  className={`rounded-xl px-3 py-2 text-xs font-extrabold transition ${
-                    statusFilter === opt.value
-                      ? 'bg-inverse text-on-inverse'
-                      : 'bg-chip text-muted hover:text-ink'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-              {hasActiveFilter && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-extrabold text-muted hover:text-ink"
-                >
-                  Limpar
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {roleFilterChoices.map((choice) => (
-              <button
-                key={choice.value}
-                type="button"
-                onClick={() => setRoleFilter(choice.value)}
-                className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
-                  roleFilter === choice.value
-                    ? 'bg-brand text-white shadow-brand'
-                    : 'bg-chip text-muted hover:text-ink'
-                }`}
-              >
-                {choice.label}{isUnknown ? '' : ` (${choice.count})`}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* Lista de contas */}
-        <section className="space-y-2.5">
-          {loadedAccounts.hasFailed && (
-            <ErrorState
-              title="Não deu para carregar os cadastros"
-              onRetry={() => void reloadAccounts()}
-            />
-          )}
-          {isUnknown && !loadedAccounts.hasFailed && <LoadingState rowCount={5} />}
-          {!isUnknown &&
-            visibleAccounts.length === 0 &&
-            (hasActiveFilter ? (
-              <EmptyState
-                icon="search"
-                title="Nenhuma conta com esses filtros"
-                action={{ label: 'Limpar filtros', onClick: clearFilters }}
-              >
-                Confira o nome, o @apelido ou o final do CPF.
-              </EmptyState>
-            ) : (
-              <EmptyState
-                icon="accounts"
-                title="Nenhum cadastro ainda"
-                action={{
-                  label: isAdmin ? 'Nova conta' : 'Novo aluno',
-                  onClick: () => setIsCreating(true),
-                }}
-              >
-                As contas criadas aparecem aqui.
-              </EmptyState>
-            ))}
-          {visibleAccounts.map((account) => (
-              <AccountRow
-                key={account.id}
-                account={account}
-                isAdmin={isAdmin}
-                isSelf={account.id === user?.userId}
-                onUpdated={handleAccountUpdated}
-                onFeedback={(message) => showBanner(message)}
-                onTemporaryPasswordIssued={(target, temporaryPassword) => {
-                  setErrorMessage(null);
-                  setBanner(null);
-                  oneTimePassword.show({
-                    headline: `Senha de ${target.name} redefinida`,
-                    username: target.username,
-                    temporaryPassword,
-                    copyLabel: 'Copiar acesso',
-                  });
-                }}
-                onError={showError}
-              />
-            ))}
-        </section>
+        ))}
+      </section>
     </div>
   );
 
@@ -484,11 +470,7 @@ export function AccountManagementPanel({
             }}
             className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
           >
-            {isCreating
-              ? 'Fechar formulário'
-              : isAdmin
-                ? 'Nova conta'
-                : 'Novo aluno'}
+            {isCreating ? 'Fechar formulário' : isAdmin ? 'Nova conta' : 'Novo aluno'}
           </button>
         </div>
       </div>
@@ -509,12 +491,7 @@ function KpiCard({
   sub?: string;
   tone?: 'done' | 'skip';
 }) {
-  const toneClass =
-    tone === 'done'
-      ? 'text-done'
-      : tone === 'skip'
-        ? 'text-skip'
-        : 'text-ink';
+  const toneClass = tone === 'done' ? 'text-done' : tone === 'skip' ? 'text-skip' : 'text-ink';
   return (
     <div className="rounded-2xl border border-line bg-card px-4 py-3.5">
       <div className="flex items-baseline gap-1.5">
@@ -522,244 +499,6 @@ function KpiCard({
         {sub && <span className="text-xs font-bold text-muted2">{sub}</span>}
       </div>
       <p className="mt-0.5 text-xs font-bold text-muted2">{label}</p>
-    </div>
-  );
-}
-
-function CreateAccountForm({
-  isAdmin,
-  onCancel,
-  onCreated,
-}: {
-  isAdmin: boolean;
-  onCancel: () => void;
-  onCreated: (created: UserSummary, temporaryPassword: string) => Promise<void>;
-}) {
-  const [role, setRole] = useState<Role>('TRAINEE');
-  const [fullName, setFullName] = useState('');
-  const [cpf, setCpf] = useState('');
-  const [username, setUsername] = useState('');
-  const usernameTouchedRef = useRef(false);
-  const [password, setPassword] = useState(() => generateStrongPassword());
-  const [showPassword, setShowPassword] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  function handleNameChange(value: string) {
-    setFullName(value);
-    if (!usernameTouchedRef.current) {
-      setUsername(suggestUsernameFromName(value));
-    }
-  }
-
-  async function refreshSuggestedUsername() {
-    if (usernameTouchedRef.current || fullName.trim().length < 2) return;
-    try {
-      const res = await usersApi.suggestUsername(fullName.trim());
-      if (!usernameTouchedRef.current) setUsername(res.username);
-    } catch {
-      /* mantém sugestão local */
-    }
-  }
-
-  async function submit() {
-    const trimmedName = fullName.trim();
-    if (trimmedName.length < 2) {
-      return setFormError('Informe o nome completo.');
-    }
-    if (!isValidCpf(cpf)) {
-      return setFormError('CPF inválido. Confira os 11 dígitos.');
-    }
-    const cleanUsername = username.trim() ? normalizeUsername(username) : '';
-    if (cleanUsername && !isValidUsername(cleanUsername)) {
-      return setFormError(
-        'Apelido inválido (use 3 a 40 caracteres: letras, números, ponto, hífen ou _).',
-      );
-    }
-    const strength = validateStrongPassword(password);
-    if (!strength.valid) {
-      return setFormError(strength.reason ?? 'Senha inicial fraca.');
-    }
-
-    setIsSaving(true);
-    setFormError(null);
-    const issuedPassword = password;
-    try {
-      const targetRole: Role = isAdmin ? role : 'TRAINEE';
-      const created = await usersApi.createUser({
-        name: trimmedName,
-        cpf,
-        password: issuedPassword,
-        role: targetRole,
-        ...(cleanUsername ? { username: cleanUsername } : {}),
-      });
-      setPassword('');
-      setShowPassword(false);
-      await onCreated(created, issuedPassword);
-    } catch (error) {
-      setFormError(describeError(error, 'Não foi possível criar a conta.'));
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  const check = passwordChecklist(password);
-  const inputClass =
-    'w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-base font-medium text-ink placeholder:text-muted2 focus:border-brand focus:outline-none';
-
-  return (
-    <div className="space-y-4 rounded-2xl border border-line bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-base font-extrabold">
-          {isAdmin ? 'Cadastrar nova conta' : 'Cadastrar novo aluno'}
-        </p>
-        <span className="text-xs font-bold text-muted2">
-          Troca de senha obrigatória no 1º acesso
-        </span>
-      </div>
-
-      {isAdmin ? (
-        <div className="space-y-2">
-          <p className="text-xs font-extrabold text-muted">
-            Perfil da conta
-          </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {ADMIN_ROLE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setRole(opt.value)}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${
-                  role === opt.value
-                    ? 'border-brand bg-brand/10 text-brand-ink'
-                    : 'border-line bg-paper text-muted hover:text-ink'
-                }`}
-              >
-                <NavIcon name={opt.icon} className="h-3.5 w-3.5" />
-                <span>{opt.label}</span>
-              </button>
-            ))}
-          </div>
-          <p className="text-xs font-semibold text-muted2">
-            {role === 'ADMIN' || role === 'RECEPTION'
-              ? `Conta de ${role === 'ADMIN' ? 'Admin' : 'Portaria'} exclusiva: exige CPF próprio (não pode compartilhar CPF com Personal ou Aluno).`
-              : 'Mesmo CPF permitido para criar um perfil Personal e um perfil Aluno para a mesma pessoa (habilita a troca rápida de perfil dentro do app).'}
-          </p>
-        </div>
-      ) : (
-        <p className="rounded-xl bg-chip px-3 py-2 text-xs font-bold text-muted">
-          O aluno nasce sem personal vinculado. Após o cadastro, basta passar o @apelido ao personal para receber o convite de vínculo.
-        </p>
-      )}
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <label className="block text-xs font-extrabold text-muted">
-            Nome completo
-          </label>
-          <input
-            value={fullName}
-            onChange={(e) => handleNameChange(e.target.value)}
-            onBlur={() => void refreshSuggestedUsername()}
-            placeholder="Ex.: Gabriel da Silva"
-            className={inputClass}
-          />
-        </div>
-
-        <div className="space-y-1">
-          <label className="block text-xs font-extrabold text-muted">
-            CPF
-          </label>
-          <input
-            value={cpf}
-            onChange={(e) => setCpf(formatCpfInput(e.target.value))}
-            inputMode="numeric"
-            placeholder="000.000.000-00"
-            className={inputClass}
-          />
-        </div>
-
-        <div className="space-y-1">
-          <label className="block text-xs font-extrabold text-muted">
-            Apelido (@username)
-          </label>
-          <div className="relative">
-            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-extrabold text-muted2">
-              @
-            </span>
-            <input
-              value={username}
-              onChange={(e) => {
-                usernameTouchedRef.current = true;
-                setUsername(e.target.value.toLowerCase().replace(/\s+/g, ''));
-              }}
-              placeholder="gabriel.silva"
-              className={`${inputClass} pl-8`}
-            />
-          </div>
-          <p className="text-xs font-semibold text-muted2">
-            Sugestão automática. Usado no vínculo entre personal e aluno, sem expor o CPF.
-          </p>
-        </div>
-
-        <div className="space-y-1">
-          <div className="flex items-center justify-between">
-            <label className="block text-xs font-extrabold text-muted">
-              Senha inicial temporária
-            </label>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setPassword(generateStrongPassword())}
-                className="text-xs font-extrabold text-brand-ink hover:underline"
-              >
-                Gerar nova
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="text-xs font-extrabold text-muted hover:text-ink"
-              >
-                {showPassword ? 'Ocultar' : 'Mostrar'}
-              </button>
-            </div>
-          </div>
-          <input
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Mín. 8 chars (letra, número e especial)"
-            className={inputClass}
-          />
-          <p className="text-xs font-semibold text-muted2">
-            <span className={check.minLength ? 'text-done' : ''}>8+ caracteres</span> ·{' '}
-            <span className={check.hasLetter ? 'text-done' : ''}>letra</span> ·{' '}
-            <span className={check.hasNumber ? 'text-done' : ''}>número</span> ·{' '}
-            <span className={check.hasSpecial ? 'text-done' : ''}>especial</span>
-          </p>
-        </div>
-      </div>
-
-      {formError && <p className="text-sm font-semibold text-brand-ink">{formError}</p>}
-
-      <div className="flex gap-2 pt-1">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="flex-1 rounded-xl border-2 border-line py-2.5 text-sm font-extrabold text-ink"
-        >
-          Cancelar
-        </button>
-        <button
-          type="button"
-          onClick={() => void submit()}
-          disabled={isSaving}
-          className="flex-1 rounded-xl bg-brand py-2.5 text-sm font-extrabold text-white shadow-brand disabled:opacity-60"
-        >
-          {isSaving ? 'Salvando…' : 'Criar conta'}
-        </button>
-      </div>
     </div>
   );
 }
@@ -782,11 +521,6 @@ function AccountRow({
   onError: (message: string | null) => void;
 }) {
   const [action, setAction] = useState<null | 'edit' | 'reset' | 'toggle'>(null);
-  const [editName, setEditName] = useState(account.name);
-  const [editUsername, setEditUsername] = useState(account.username);
-  const [editCpf, setEditCpf] = useState('');
-  const [resetPassword, setResetPassword] = useState('');
-  const [showResetPassword, setShowResetPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [rowError, setRowError] = useState<string | null>(null);
 
@@ -802,61 +536,7 @@ function AccountRow({
     account.active &&
     !isSelf &&
     (isAdmin || account.role === 'TRAINEE' || account.role === 'PERSONAL');
-  const canReactivate =
-    !account.active && (isAdmin || account.role === 'TRAINEE');
-
-  async function saveEdit() {
-    if (editName.trim().length < 2) {
-      return reportRowError('O nome deve ter pelo menos 2 caracteres.');
-    }
-    const cleanUsername = normalizeUsername(editUsername);
-    if (!isValidUsername(cleanUsername)) {
-      return reportRowError('Apelido inválido.');
-    }
-    if (editCpf.trim() && !isValidCpf(editCpf)) {
-      return reportRowError('CPF inválido. Confira os 11 dígitos.');
-    }
-
-    setBusy(true);
-    reportRowError(null);
-    try {
-      const updated = await usersApi.update(account.id, {
-        name: editName.trim(),
-        username: cleanUsername,
-        ...(editCpf.trim() ? { cpf: editCpf } : {}),
-      });
-      onUpdated(updated);
-      setEditCpf('');
-      setAction(null);
-      onFeedback(`Cadastro de ${updated.name} atualizado com sucesso.`);
-    } catch (error) {
-      reportRowError(describeError(error, 'Não foi possível atualizar o cadastro.'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitReset() {
-    const strength = validateStrongPassword(resetPassword);
-    if (!strength.valid) {
-      return reportRowError(strength.reason ?? 'Senha temporária fraca.');
-    }
-    setBusy(true);
-    reportRowError(null);
-    const handed = resetPassword;
-    try {
-      const res = await usersApi.resetPassword(account.id, handed);
-      onUpdated(res.user);
-      setResetPassword('');
-      setShowResetPassword(false);
-      setAction(null);
-      onTemporaryPasswordIssued(res.user, handed);
-    } catch (error) {
-      reportRowError(describeError(error, 'Não foi possível redefinir a senha.'));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const canReactivate = !account.active && (isAdmin || account.role === 'TRAINEE');
 
   async function confirmToggle() {
     setBusy(true);
@@ -883,9 +563,6 @@ function AccountRow({
       setBusy(false);
     }
   }
-
-  const inputClass =
-    'w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none';
 
   return (
     <div
@@ -934,9 +611,6 @@ function AccountRow({
               type="button"
               onClick={() => {
                 reportRowError(null);
-                setEditName(account.name);
-                setEditUsername(account.username);
-                setEditCpf('');
                 setAction((prev) => (prev === 'edit' ? null : 'edit'));
               }}
               className="rounded-xl border border-line bg-paper px-3 py-1.5 text-xs font-extrabold text-ink hover:border-brand"
@@ -949,10 +623,6 @@ function AccountRow({
               type="button"
               onClick={() => {
                 reportRowError(null);
-                setShowResetPassword(false);
-                setResetPassword((prev) =>
-                  action === 'reset' ? '' : prev || generateStrongPassword(),
-                );
                 setAction((prev) => (prev === 'reset' ? null : 'reset'));
               }}
               className="rounded-xl border border-line bg-paper px-3 py-1.5 text-xs font-extrabold text-ink hover:border-brand"
@@ -985,147 +655,36 @@ function AccountRow({
             </button>
           )}
           {!account.active && !canReactivate && !isAdmin && account.role === 'PERSONAL' && (
-            <span className="text-xs font-bold text-muted2">
-              Reativação via Admin
-            </span>
+            <span className="text-xs font-bold text-muted2">Reativação via Admin</span>
           )}
         </div>
       </div>
 
       {action === 'edit' && (
-        <div className="mt-3 space-y-2.5 rounded-2xl border border-line bg-paper p-3.5">
-          <p className="text-xs font-extrabold text-muted">
-            Editar dados cadastrais
-          </p>
-          <div className="grid gap-2 sm:grid-cols-3">
-            <input
-              value={editName}
-              onChange={(e) => {
-                setRowError(null);
-                setEditName(e.target.value);
-              }}
-              placeholder="Nome completo"
-              className={inputClass}
-            />
-            <input
-              value={editUsername}
-              onChange={(e) => {
-                setRowError(null);
-                setEditUsername(e.target.value.toLowerCase().replace(/\s+/g, ''));
-              }}
-              placeholder="Apelido"
-              className={inputClass}
-            />
-            <input
-              value={editCpf}
-              onChange={(e) => {
-                setRowError(null);
-                setEditCpf(formatCpfInput(e.target.value));
-              }}
-              inputMode="numeric"
-              placeholder={
-                account.cpfMasked
-                  ? `Novo CPF (atual: ${account.cpfMasked})`
-                  : 'Cadastrar CPF (000.000.000-00)'
-              }
-              className={inputClass}
-            />
-          </div>
-          {rowError && (
-            <p role="alert" className="text-xs font-semibold text-brand-ink">
-              {rowError}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setRowError(null);
-                setAction(null);
-              }}
-              className="rounded-xl border border-line px-3 py-1.5 text-xs font-extrabold text-muted"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void saveEdit()}
-              className="rounded-xl bg-brand px-4 py-1.5 text-xs font-extrabold text-white disabled:opacity-60"
-            >
-              {busy ? 'Salvando…' : 'Salvar'}
-            </button>
-          </div>
+        <div className="mt-3 rounded-2xl border border-line bg-paper p-3.5">
+          <EditAccountForm
+            account={account}
+            onCancel={() => setAction(null)}
+            onSaved={(updated) => {
+              setAction(null);
+              onUpdated(updated);
+              onFeedback(`Cadastro de ${updated.name} atualizado.`);
+            }}
+          />
         </div>
       )}
 
       {action === 'reset' && (
-        <div className="mt-3 space-y-2.5 rounded-2xl border border-line bg-paper p-3.5">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-extrabold text-muted">
-              Redefinir senha temporária
-            </p>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setRowError(null);
-                  setResetPassword(generateStrongPassword());
-                }}
-                className="text-xs font-extrabold text-brand-ink hover:underline"
-              >
-                Gerar outra
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowResetPassword((v) => !v)}
-                className="text-xs font-extrabold text-muted hover:text-ink"
-              >
-                {showResetPassword ? 'Ocultar' : 'Mostrar'}
-              </button>
-            </div>
-          </div>
-          <input
-            type={showResetPassword ? 'text' : 'password'}
-            autoComplete="new-password"
-            value={resetPassword}
-            onChange={(e) => {
-              setRowError(null);
-              setResetPassword(e.target.value);
+        <div className="mt-3 rounded-2xl border border-line bg-paper p-3.5">
+          <ResetPasswordForm
+            account={account}
+            onCancel={() => setAction(null)}
+            onReset={(updated, temporaryPassword) => {
+              setAction(null);
+              onUpdated(updated);
+              onTemporaryPasswordIssued(updated, temporaryPassword);
             }}
-            placeholder="Nova senha forte (8+ chars, letra, número e especial)"
-            className={inputClass}
           />
-          <p className="text-xs font-semibold text-muted2">
-            O usuário precisará definir uma nova senha pessoal assim que entrar com esta senha temporária.
-          </p>
-          {rowError && (
-            <p role="alert" className="text-xs font-semibold text-brand-ink">
-              {rowError}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setRowError(null);
-                setResetPassword('');
-                setShowResetPassword(false);
-                setAction(null);
-              }}
-              className="rounded-xl border border-line px-3 py-1.5 text-xs font-extrabold text-muted"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void submitReset()}
-              className="rounded-xl bg-brand px-4 py-1.5 text-xs font-extrabold text-white disabled:opacity-60"
-            >
-              {busy ? 'Aplicando…' : 'Confirmar redefinição'}
-            </button>
-          </div>
         </div>
       )}
 
@@ -1156,11 +715,7 @@ function AccountRow({
                 onClick={() => void confirmToggle()}
                 className="rounded-xl bg-brand px-4 py-1.5 text-xs font-extrabold text-white disabled:opacity-60"
               >
-                {busy
-                  ? 'Aguarde…'
-                  : account.active
-                    ? 'Sim, desativar'
-                    : 'Sim, reativar'}
+                {busy ? 'Aguarde…' : account.active ? 'Sim, desativar' : 'Sim, reativar'}
               </button>
             </div>
           </div>

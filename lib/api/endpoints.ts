@@ -91,20 +91,6 @@ export const usersApi = {
     limpar('users:');
     return created;
   },
-  /** Alias mantido para compatibilidade. */
-  createTrainee: async (payload: {
-    name: string;
-    cpf: string;
-    password: string;
-    username?: string;
-  }) => {
-    const created = await api.post<UserSummary>('/users', {
-      ...payload,
-      role: 'TRAINEE',
-    });
-    limpar('users:');
-    return created;
-  },
   /** ADMIN | RECEPTION | PERSONAL — importa alunos em lote via CSV (`nome;cpf;apelido?;senha?`). */
   importCsv: async (csv: string) => {
     const result = await api.post<import('../types').ImportTraineesCsvResult>(

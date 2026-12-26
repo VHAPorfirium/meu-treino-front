@@ -1,17 +1,15 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AttentionItem, TrainerTraineeLink, TrainingProgram, UserSummary } from '@/lib/types';
+import type { AttentionItem, Role, TrainerTraineeLink, TrainingProgram, UserSummary } from '@/lib/types';
 import { linksApi, programsApi, usersApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { limpar as limparCache } from '@/lib/api/cache-modulo';
-import { normalizeUsername } from '@/lib/auth/credentials';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
 import { PageHead } from '@/components/dashboard/page-head';
 import { TraineeAvatar } from '@/components/dashboard/trainee-avatar';
 import {
   BroadcastNotePanel,
-  CreateTraineeDirectForm,
   ImportTraineesCsvPanel,
 } from '@/components/dashboard/trainee-portfolio-panels';
 import {
@@ -21,11 +19,15 @@ import {
 import { useAsyncData } from '@/lib/hooks/use-async-data';
 import { useMediaQuery } from '@/lib/hooks/use-media-query';
 import { useQueryState } from '@/lib/navigation/use-query-state';
+import { CreateAccountForm } from '@/components/accounts/create-account-form';
+import { LinkTraineeForm } from '@/components/dashboard/link-trainee-form';
 import { TraineeProfile } from '@/components/trainee-profile/trainee-profile';
 import { AsyncContent } from '@/components/ui/async-content';
 import { NavIcon } from '@/components/ui/nav-icons';
 import { EmptyState, Notice } from '@/components/ui/screen-states';
 import { AppLoading } from '@/components/layout/app-loading';
+
+const PERSONAL_CREATABLE_ROLES: Role[] = ['TRAINEE'];
 
 type ActivePortfolioPanel = 'none' | 'create' | 'link' | 'import' | 'broadcast';
 
@@ -319,7 +321,10 @@ function AlunosContent() {
         )}
 
         {activePanel === 'create' && (
-          <CreateTraineeDirectForm
+          <CreateAccountForm
+            title="Novo aluno"
+            description="Ele já entra na sua lista, sem precisar de convite."
+            availableRoles={PERSONAL_CREATABLE_ROLES}
             onCancel={() => setActivePanel('none')}
             onCreated={async (created, temporaryPassword) => {
               setActivePanel('none');
@@ -505,93 +510,5 @@ function AlunosContent() {
         </div>
       </div>
     </>
-  );
-}
-
-function LinkTraineeForm({
-  onCancel,
-  onRequested,
-}: {
-  onCancel: () => void;
-  onRequested: (link: TrainerTraineeLink) => Promise<void>;
-}) {
-  const [usernameInput, setUsernameInput] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  async function submit() {
-    const clean = normalizeUsername(usernameInput.replace(/^@+/, ''));
-    if (clean.length < 3) {
-      return setFormError('Informe o @apelido do aluno (mínimo 3 caracteres).');
-    }
-    setIsSubmitting(true);
-    setFormError(null);
-    try {
-      const created = await linksApi.request(clean);
-      await onRequested(created);
-    } catch (error) {
-      setFormError(
-        describeErrorMessage(error, 'Não foi possível enviar o convite. Confira o @apelido.'),
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  return (
-    <div className="space-y-3 rounded-2xl border border-line bg-card p-4 sm:p-5">
-      <div>
-        <p className="text-base font-extrabold text-ink">Solicitar vínculo com aluno</p>
-        <p className="mt-0.5 text-xs font-semibold text-muted2">
-          Peça o @apelido ao aluno (sem precisar do CPF). Quando ele aceitar no app, seus treinos e
-          desafio ativos serão portados automaticamente para você.
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative min-w-0 flex-1">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-extrabold text-muted2">
-            @
-          </span>
-          <input
-            value={usernameInput}
-            onChange={(e) => {
-              setFormError(null);
-              setUsernameInput(e.target.value.toLowerCase().replace(/\s+/g, ''));
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                void submit();
-              }
-            }}
-            placeholder="nome.sobrenome"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            className="w-full rounded-xl border border-line bg-paper py-2.5 pl-8 pr-3.5 text-base font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none"
-          />
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-xl border border-line px-4 py-2.5 text-sm font-extrabold text-muted"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => void submit()}
-            className="rounded-xl bg-brand px-5 py-2.5 text-sm font-extrabold text-white shadow-brand disabled:opacity-60"
-          >
-            {isSubmitting ? 'Enviando…' : 'Enviar convite'}
-          </button>
-        </div>
-      </div>
-
-      {formError && <p className="text-sm font-semibold text-brand-ink">{formError}</p>}
-    </div>
   );
 }
