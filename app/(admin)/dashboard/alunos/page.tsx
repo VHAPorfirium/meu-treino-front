@@ -31,6 +31,9 @@ const PERSONAL_CREATABLE_ROLES: Role[] = ['TRAINEE'];
 
 type ActivePortfolioPanel = 'none' | 'create' | 'link' | 'import' | 'broadcast';
 
+/** Painel que já abre pronto quando outra tela pede (`?novo=aluno`). */
+const PANEL_BY_REQUEST: Record<string, ActivePortfolioPanel> = { aluno: 'create', convite: 'link' };
+
 const formatDay = (isoDate: string) =>
   new Date(isoDate).toLocaleDateString('pt-BR', {
     day: '2-digit',
@@ -109,7 +112,9 @@ function AlunosContent() {
     Boolean(requestedTraineeId) && portfolio.data !== null && !requestedTrainee;
   const selectedTrainee = requestedTrainee ?? (isWideScreen ? (trainees[0] ?? null) : null);
   const [searchText, setSearchText] = useState('');
-  const [activePanel, setActivePanel] = useState<ActivePortfolioPanel>('none');
+  const [activePanel, setActivePanel] = useState<ActivePortfolioPanel>(
+    PANEL_BY_REQUEST[getQuery('novo')] ?? 'none',
+  );
   const [exportingCsv, setExportingCsv] = useState(false);
   const [cancelingLinkId, setCancelingLinkId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

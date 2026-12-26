@@ -16,6 +16,8 @@ import { NavIcon } from '@/components/ui/nav-icons';
 import { useAsyncData } from '@/lib/hooks/use-async-data';
 import { newWorkoutHref, traineeProfileHref } from '@/lib/navigation/dashboard-links';
 import { AsyncContent } from '@/components/ui/async-content';
+import { usePersonalFirstSteps } from '@/lib/onboarding/use-personal-first-steps';
+import { FirstStepsCard } from '@/components/onboarding/first-steps-card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/screen-states';
 
 function shortWeekLabel(isoDate: string) {
@@ -35,6 +37,8 @@ export default function DashboardHome() {
   const programs = useAsyncData(programsApi.list);
   const loadedTrainees = useAsyncData(listTrainees);
   const { data: trainees } = loadedTrainees;
+  const firstSteps = usePersonalFirstSteps(user?.userId, trainees?.length ?? null);
+  const isReady = Boolean(data && trainees) && firstSteps.isDecided;
   const attentionItems = attention.data;
   const [switchingToTrainee, setSwitchingToTrainee] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
@@ -130,32 +134,37 @@ export default function DashboardHome() {
         })}
         title={`${greetingForHour(new Date().getHours())}, ${user?.name.split(' ')[0] ?? ''}`}
         actions={
-          <>
-            <Link
-              href="/dashboard/alunos"
-              className="rounded-xl bg-chip px-4 py-2.5 text-sm font-extrabold text-ink"
-            >
-              Enviar recado
-            </Link>
-            <Link
-              href={newWorkoutHref()}
-              className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand"
-            >
-              Novo treino
-            </Link>
-          </>
+          !firstSteps.pendingSteps && (
+            <>
+              <Link
+                href="/dashboard/alunos"
+                className="rounded-xl bg-chip px-4 py-2.5 text-sm font-extrabold text-ink"
+              >
+                Enviar recado
+              </Link>
+              <Link
+                href={newWorkoutHref()}
+                className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand"
+              >
+                Novo treino
+              </Link>
+            </>
+          )
         }
       />
 
       <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6 md:p-8">
+        {firstSteps.pendingSteps && (
+          <FirstStepsCard title="Comece por aqui" steps={firstSteps.pendingSteps} />
+        )}
         {trainees && trainees.length > 0 && <TraineeShortcuts trainees={trainees} />}
 
-        {!(data && trainees) && hasLoadFailed && (
+        {!isReady && hasLoadFailed && (
           <ErrorState title="Não deu para carregar o resumo" onRetry={reloadAll} />
         )}
-        {!(data && trainees) && !hasLoadFailed && <LoadingState rowCount={5} />}
+        {!isReady && !hasLoadFailed && <LoadingState rowCount={5} />}
 
-        {data && trainees?.length === 0 && (
+        {isReady && !firstSteps.pendingSteps && trainees?.length === 0 && (
           <EmptyState
             icon="students"
             title="Comece pelo seu primeiro aluno"
@@ -166,7 +175,7 @@ export default function DashboardHome() {
           </EmptyState>
         )}
 
-        {data && trainees && trainees.length > 0 && (
+        {isReady && !firstSteps.pendingSteps && data && trainees && trainees.length > 0 && (
           <>
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               <StatCard
