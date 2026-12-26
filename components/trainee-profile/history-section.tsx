@@ -5,6 +5,7 @@ import type { HistoryEntry } from '@/lib/types';
 import { workoutLogsApi } from '@/lib/api/endpoints';
 import { collectSessionNotes, describeSessionResult } from '@/lib/dashboard/session-summary';
 import type { useAsyncData } from '@/lib/hooks/use-async-data';
+import { describeDay } from '@/lib/trainee/schedule';
 import { newWorkoutHref } from '@/lib/navigation/dashboard-links';
 import { AsyncContent } from '@/components/ui/async-content';
 import { EmptyState } from '@/components/ui/screen-states';
@@ -118,6 +119,11 @@ function SessionRow({ session }: { session: HistoryEntry }) {
             })}
             , {describeSessionResult(session).toLocaleLowerCase('pt-BR')}
           </p>
+          {session.rescheduledFromDayKey && (
+            <p className="text-[13px] font-semibold text-muted">
+              Remarcado de {describeDay(session.rescheduledFromDayKey)}
+            </p>
+          )}
         </div>
         <span
           className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold ${
