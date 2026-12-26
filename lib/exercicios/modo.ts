@@ -43,6 +43,23 @@ export function descrevePrescricao(item: {
 // O catálogo veio em inglês e a tradução é incremental (onda 2 em andamento):
 // cada campo cai no original quando ainda não tem tradução. Nunca mostrar vazio.
 
+const GRUPO_MUSCULAR_PT: Record<string, string> = {
+  back: 'Costas',
+  cardio: 'Cardio',
+  chest: 'Peito',
+  'lower arms': 'Antebraços',
+  'lower legs': 'Panturrilhas',
+  neck: 'Pescoço',
+  shoulders: 'Ombros',
+  'upper arms': 'Braços',
+  'upper legs': 'Pernas',
+  waist: 'Abdômen',
+};
+
+export function grupoMuscular(ex: Pick<Exercise, 'bodyPart'>): string {
+  return GRUPO_MUSCULAR_PT[ex.bodyPart] ?? ex.bodyPart;
+}
+
 type ComTraducao = {
   name?: string;
   namePt?: string | null;
@@ -70,4 +87,11 @@ export function musculoExercicio(ex: ComTraducao): string {
 
 export function equipamentoExercicio(ex: ComTraducao): string {
   return ex.equipmentPt?.trim() || ex.equipment || '—';
+}
+
+/** "Peitoral · Barra"; exercício próprio pode não ter equipamento. */
+export function resumoExercicio(ex: ComTraducao): string {
+  return [musculoExercicio(ex), equipamentoExercicio(ex)]
+    .filter((detalhe) => detalhe !== '—')
+    .join(' · ');
 }

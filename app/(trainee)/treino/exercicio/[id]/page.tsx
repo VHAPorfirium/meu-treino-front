@@ -3,20 +3,25 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import Image from 'next/image';
-import { equipamentoExercicio, musculoExercicio, nomeExercicio } from '@/lib/exercicios/modo';
+import {
+  equipamentoExercicio,
+  grupoMuscular,
+  musculoExercicio,
+  nomeExercicio,
+} from '@/lib/exercicios/modo';
+import { pickExerciseMedia } from '@/lib/exercicios/midia';
 import type { ExerciseStats } from '@/lib/types';
 import { exercisesApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { triggerHaptic } from '@/lib/haptics';
 import { SectionTitle } from '@/components/trainee/section-title';
 import { StatTile } from '@/components/trainee/stat-tile';
 import { useAsyncData } from '@/lib/hooks/use-async-data';
+import { ExerciseMediaView } from '@/components/exercises/exercise-media-view';
+import { ExerciseThumb } from '@/components/exercises/exercise-thumb';
 import { BackButton } from '@/components/navigation/back-button';
 import { AsyncContent } from '@/components/ui/async-content';
 import { NavIcon } from '@/components/ui/nav-icons';
 
-const STRIPE =
-  'repeating-linear-gradient(135deg,rgb(var(--color-chip)) 0 8px,rgb(var(--color-line)) 8px 16px)';
 const COLLAPSED_STEPS_COUNT = 3;
 
 /** Quebra as instruções em passos (uma linha ou frase por passo). */
@@ -110,23 +115,23 @@ export default function ExercicioDetailPage() {
         <AsyncContent resource={loadedExercise} errorTitle="Não deu para carregar o exercício">
           {({ exercise, alternatives }) => {
             const instructionSteps = exercise.instructions ? splitInstructionSteps(exercise.instructions) : [];
-            const visibleSteps = areAllStepsVisible ? instructionSteps : instructionSteps.slice(0, COLLAPSED_STEPS_COUNT);
+            // sem demonstração, o texto é a única explicação: aparece inteiro
+            const isCollapsible =
+              instructionSteps.length > COLLAPSED_STEPS_COUNT && pickExerciseMedia(exercise) !== null;
+            const visibleSteps =
+              isCollapsible && !areAllStepsVisible
+                ? instructionSteps.slice(0, COLLAPSED_STEPS_COUNT)
+                : instructionSteps;
             return (
           <>
-            <div className="overflow-hidden rounded-3xl border border-line bg-white">
-              {exercise.gifUrl ? (
-                <Image
-                  src={exercise.gifUrl}
-                  alt={nomeExercicio(exercise)}
-                  width={400}
-                  height={320}
-                  className="h-[240px] w-full object-contain"
-                  unoptimized
-                />
-              ) : (
-                <div className="h-[240px]" style={{ background: STRIPE }} />
-              )}
-            </div>
+            <ExerciseMediaView
+              exercise={exercise}
+              whenThereIsNone={
+                instructionSteps.length > 0
+                  ? 'Sem foto ou vídeo. Siga o passo a passo abaixo.'
+                  : 'Sem foto ou vídeo. Peça para seu personal mostrar o movimento.'
+              }
+            />
 
             <div>
               <h1 className="font-display text-[28px] font-extrabold leading-tight tracking-tight text-ink">
@@ -135,8 +140,8 @@ export default function ExercicioDetailPage() {
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {Array.from(
                   new Set(
-                    [exercise.bodyPart, musculoExercicio(exercise), equipamentoExercicio(exercise)].filter(
-                      Boolean,
+                    [grupoMuscular(exercise), musculoExercicio(exercise), equipamentoExercicio(exercise)].filter(
+                      (chipLabel) => chipLabel !== '—',
                     ),
                   ),
                 ).map((chipLabel) => (
@@ -171,7 +176,7 @@ export default function ExercicioDetailPage() {
                       <span className="font-extrabold text-brand-ink">{stepIndex + 1}.</span> {instructionStep}
                     </p>
                   ))}
-                  {instructionSteps.length > COLLAPSED_STEPS_COUNT && (
+                  {isCollapsible && (
                     <button
                       type="button"
                       onClick={() => setAreAllStepsVisible((isVisible) => !isVisible)}
@@ -194,18 +199,7 @@ export default function ExercicioDetailPage() {
                       href={`/treino/exercicio/${alternative.id}`}
                       className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-3 text-left"
                     >
-                      {alternative.thumbnailUrl ? (
-                        <Image
-                          src={alternative.thumbnailUrl}
-                          alt={alternative.name}
-                          width={48}
-                          height={48}
-                          className="h-12 w-12 rounded-xl bg-white object-cover"
-                          unoptimized
-                        />
-                      ) : (
-                        <div className="h-12 w-12 rounded-xl" style={{ background: STRIPE }} />
-                      )}
+                      <ExerciseThumb url={alternative.thumbnailUrl} className="h-12 w-12 rounded-xl" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-extrabold text-ink">
                           {nomeExercicio(alternative)}

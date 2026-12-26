@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import type {
   AlternativeExercise,
@@ -24,10 +23,8 @@ import { AlternativesModal } from './alternatives-modal';
 import { SkipModal } from './skip-modal';
 import { triggerHaptic } from '@/lib/haptics';
 import { unlockAudio } from '@/lib/audio';
+import { ExerciseThumb } from '@/components/exercises/exercise-thumb';
 import { NavIcon } from '@/components/ui/nav-icons';
-
-const STRIPE =
-  'repeating-linear-gradient(135deg,rgb(var(--color-chip)) 0 6px,rgb(var(--color-line)) 6px 12px)';
 
 type SetRow = { weight: string; reps: string; done: boolean };
 
@@ -423,18 +420,10 @@ export function ExerciseCard({
 
       <div className="flex items-center gap-3 p-3 pl-4">
         <Link href={`/treino/exercicio/${item.exercise.id}`} onClick={onOpenDetails} className="shrink-0">
-          {item.exercise.thumbnailUrl ? (
-            <Image
-              src={item.exercise.thumbnailUrl}
-              alt={nomeExercicio(item.exercise)}
-              width={68}
-              height={68}
-              className="h-[68px] w-[68px] rounded-[14px] bg-card object-cover"
-              unoptimized
-            />
-          ) : (
-            <div className="h-[68px] w-[68px] rounded-[14px]" style={{ background: STRIPE }} />
-          )}
+          <ExerciseThumb
+            url={item.exercise.thumbnailUrl}
+            className="h-[68px] w-[68px] rounded-[14px]"
+          />
         </Link>
 
         <div className="min-w-0 flex-1">

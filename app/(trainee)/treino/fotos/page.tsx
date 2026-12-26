@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import type { ProgressPhoto } from '@/lib/types';
+import { convertPhotoToJpeg } from '@/lib/media/to-jpeg';
 import { photosApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { AppHeader } from '@/components/layout/app-header';
@@ -18,62 +19,6 @@ const formatShortDate = (isoDate: string) =>
 
 const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'];
 const MAXIMUM_PHOTO_SIZE_IN_BYTES = 15 * 1024 * 1024;
-
-/**
- * Converte fotos HEIC/HEIF para JPEG quando o navegador sabe decodificá-las (ex.: Safari/iOS),
- * garantindo que o personal no desktop (Chrome/Firefox/Edge) consiga visualizar a foto.
- */
-async function convertHeicToJpeg(file: File): Promise<Blob | null> {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
-  try {
-    let width = 0;
-    let height = 0;
-    let source: CanvasImageSource;
-    let cleanup: (() => void) | null = null;
-
-    if (typeof createImageBitmap === 'function') {
-      const bitmap = await createImageBitmap(file);
-      width = bitmap.width;
-      height = bitmap.height;
-      source = bitmap;
-      cleanup = () => bitmap.close();
-    } else {
-      const objectUrl = URL.createObjectURL(file);
-      try {
-        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-          const el = new Image();
-          el.onload = () => resolve(el);
-          el.onerror = () => reject(new Error('decode failed'));
-          el.src = objectUrl;
-        });
-        width = img.naturalWidth;
-        height = img.naturalHeight;
-        source = img;
-        cleanup = () => URL.revokeObjectURL(objectUrl);
-      } catch {
-        URL.revokeObjectURL(objectUrl);
-        return null;
-      }
-    }
-
-    try {
-      if (!width || !height) return null;
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return null;
-      ctx.drawImage(source, 0, 0, width, height);
-      return await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.88),
-      );
-    } finally {
-      cleanup?.();
-    }
-  } catch {
-    return null;
-  }
-}
 
 type PhotosView = 'comparison' | 'timeline';
 
@@ -115,8 +60,9 @@ export default function FotosPage() {
       let uploadContentType = photoFile.type || 'application/octet-stream';
       let uploadExtension = rawExtension;
 
+      // no computador do personal, HEIC não abre
       if (isHeic) {
-        const converted = await convertHeicToJpeg(photoFile);
+        const converted = await convertPhotoToJpeg(photoFile);
         if (!converted) {
           setErrorMessage(
             'Este navegador não converte fotos .heic. Selecione ou exporte a foto em JPG, PNG ou WebP para garantir visualização em todos os aparelhos.',

@@ -13,9 +13,12 @@ import type {
   EquipamentoOpcao,
   ExerciseMode,
   Exercise,
+  ExerciseSummary,
+  ExerciseWorkout,
   HistoryEntry,
   LoginResponse,
   MuscleGroup,
+  OwnExercisePayload,
   PaginatedExercises,
   PatchExercisePayload,
   ProfileChoice,
@@ -175,17 +178,28 @@ export const exercisesApi = {
     return api.get<PaginatedExercises>(`/exercises${qs ? `?${qs}` : ''}`);
   },
   /** PERSONAL | ADMIN — cria exercício próprio no catálogo do personal. */
-  create: async (payload: {
-    name: string;
-    muscleGroupId: string;
-    target: string;
-    equipment?: string;
-    instructions?: string;
-  }) => {
+  create: async (payload: OwnExercisePayload) => {
     const created = await api.post<Exercise>('/exercises', payload);
     limpar('ex:equip');
     return created;
   },
+  update: async (exerciseId: string, payload: OwnExercisePayload) => {
+    const updated = await api.put<Exercise>(`/exercises/${exerciseId}`, payload);
+    limpar('ex:equip');
+    return updated;
+  },
+  remove: async (exerciseId: string) => {
+    await api.delete<{ ok: boolean }>(`/exercises/${exerciseId}`);
+    limpar('ex:equip');
+  },
+  /** Treinos do personal em que o exercício próprio está. */
+  workoutsUsing: (exerciseId: string) =>
+    api.get<ExerciseWorkout[]>(`/exercises/${exerciseId}/workouts`),
+  /** Parecidos do catálogo, para não criar o que já existe. */
+  similar: (name: string) =>
+    api.get<ExerciseSummary[]>(`/exercises/similar?name=${encodeURIComponent(name)}`),
+  requestMediaUpload: (extension: string) =>
+    api.post<{ path: string; uploadUrl: string }>('/exercises/media/upload-url', { extension }),
   /**
    * Equipamentos distintos do catálogo (alimenta o filtro) — cacheado no módulo.
    * E11: `valor` (inglês) é o que vai no filtro, `rotulo` é o que aparece.
@@ -265,6 +279,9 @@ export const workoutsApi = {
       notes?: string | null;
     },
   ) => api.patch(`/workouts/${workoutId}/exercises/${weId}`, data),
+  /** Põe outro exercício no lugar, com a mesma prescrição e posição. */
+  swapExercise: (workoutId: string, weId: string, exerciseId: string) =>
+    api.put(`/workouts/${workoutId}/exercises/${weId}/exercise`, { exerciseId }),
   removeExercise: (workoutId: string, weId: string) =>
     api.delete<{ ok: boolean }>(`/workouts/${workoutId}/exercises/${weId}`),
   reorder: (workoutId: string, items: { workoutExerciseId: string; order: number }[]) =>

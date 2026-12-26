@@ -29,6 +29,7 @@ export function SortableExerciseList({
   items,
   onReorder,
   onUpdate,
+  onSwap,
   onRemove,
 }: {
   items: WorkoutExerciseItem[];
@@ -43,6 +44,8 @@ export function SortableExerciseList({
       restSeconds?: number | null;
     },
   ) => Promise<void>;
+  /** Escolher outro exercício para o lugar deste. */
+  onSwap: (item: WorkoutExerciseItem) => void;
   onRemove: (weId: string) => Promise<void>;
 }) {
   const sensors = useSensors(
@@ -64,7 +67,7 @@ export function SortableExerciseList({
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <div className="space-y-2">
           {items.map((we) => (
-            <Row key={we.id} item={we} onUpdate={onUpdate} onRemove={onRemove} />
+            <Row key={we.id} item={we} onUpdate={onUpdate} onSwap={onSwap} onRemove={onRemove} />
           ))}
         </div>
       </SortableContext>
@@ -75,10 +78,12 @@ export function SortableExerciseList({
 function Row({
   item,
   onUpdate,
+  onSwap,
   onRemove,
 }: {
   item: WorkoutExerciseItem;
   onUpdate: SortableExerciseListProps['onUpdate'];
+  onSwap: SortableExerciseListProps['onSwap'];
   onRemove: SortableExerciseListProps['onRemove'];
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -192,7 +197,7 @@ function Row({
         </div>
 
         {!editing && (
-          <div className="flex shrink-0 items-center justify-between gap-2 pl-8 sm:justify-end sm:pl-0">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 pl-8 sm:justify-end sm:pl-0">
             <span className="text-xs font-extrabold text-muted2 sm:text-sm">
               {descrevePrescricao(item)}
               {item.restSeconds != null ? ` · ${item.restSeconds}s` : ''}
@@ -207,6 +212,14 @@ function Row({
                 className="rounded-lg bg-chip px-2.5 min-h-[40px] text-[13px] font-bold text-ink"
               >
                 Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => onSwap(item)}
+                aria-label={`Trocar ${nomeExercicio(item.exercise)}`}
+                className="rounded-lg bg-chip px-2.5 min-h-[40px] text-[13px] font-bold text-ink"
+              >
+                Trocar
               </button>
               <button
                 type="button"

@@ -104,6 +104,30 @@ export interface Exercise {
   instructionsEn?: string | null;
   attribution?: string | null;
   createdById?: string | null;
+  muscleGroupId?: string;
+  /** Só em exercício próprio; `thumbnailUrl` guarda a capa. */
+  videoUrl?: string | null;
+}
+
+/** O bastante para reconhecer um exercício numa lista. */
+export type ExerciseSummary = Omit<Exercise, 'instructions' | 'instructionsEn'>;
+
+/** O que o personal preenche num exercício próprio. Sem `photoPath`/`videoPath`, a mídia fica. */
+export interface OwnExercisePayload {
+  name: string;
+  muscleGroupId: string;
+  target: string;
+  equipment?: string;
+  instructions?: string;
+  photoPath?: string | null;
+  videoPath?: string | null;
+}
+
+/** Treino do personal que usa um exercício próprio. */
+export interface ExerciseWorkout {
+  id: string;
+  name: string;
+  active: boolean;
 }
 
 export interface ImportedTraineeEntry {
