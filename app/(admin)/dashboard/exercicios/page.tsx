@@ -6,8 +6,9 @@ import { exercisesApi } from '@/lib/api/endpoints';
 import { PageHead } from '@/components/dashboard/page-head';
 import { ExerciseBrowser } from '@/components/dashboard/exercise-browser';
 import { FormToggleButton } from '@/components/dashboard/form-toggle-button';
-import { CreateExerciseForm } from '@/components/dashboard/create-exercise-form';
+import { ExerciseForm } from '@/components/exercises/exercise-form';
 import { AddToWorkoutModal } from '@/components/dashboard/add-to-workout-modal';
+import { nomeExercicio } from '@/lib/exercicios/modo';
 import { useAsyncData } from '@/lib/hooks/use-async-data';
 import { AsyncContent } from '@/components/ui/async-content';
 import { EmptyState, Notice } from '@/components/ui/screen-states';
@@ -21,6 +22,7 @@ export default function ExerciciosPage() {
   const favoriteExercises = favorites.data ?? [];
   const [filterMode, setFilterMode] = useState<CatalogFilterMode>('all');
   const [isCreatingExercise, setIsCreatingExercise] = useState(false);
+  const [exerciseToEdit, setExerciseToEdit] = useState<Exercise | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [exerciseToAdd, setExerciseToAdd] = useState<Exercise | null>(null);
   const [confirmationMessage, setConfirmationMessage] = useState<string | null>(null);
@@ -42,6 +44,20 @@ export default function ExerciciosPage() {
     } catch {
       void favorites.reload();
     }
+  }
+
+  /** Um exercício próprio mudou: a lista e os favoritos precisam mostrar a versão nova. */
+  function refreshCatalog(message: string) {
+    setReloadKey((currentKey) => currentKey + 1);
+    void favorites.reload();
+    setConfirmationMessage(message);
+  }
+
+  function startEditing(exercise: Exercise) {
+    setIsCreatingExercise(false);
+    setConfirmationMessage(null);
+    setExerciseToEdit(exercise);
+    window.scrollTo({ top: 0 });
   }
 
   const isShowingOnlyFavorites = filterMode === 'favorites';
@@ -81,7 +97,10 @@ export default function ExerciciosPage() {
               <FormToggleButton
                 label="Novo exercício"
                 isOpen={isCreatingExercise}
-                onToggle={() => setIsCreatingExercise((isOpen) => !isOpen)}
+                onToggle={() => {
+                  setExerciseToEdit(null);
+                  setIsCreatingExercise((isOpen) => !isOpen);
+                }}
               />
             </div>
           </>
@@ -95,14 +114,29 @@ export default function ExerciciosPage() {
         )}
 
         {isCreatingExercise && (
-          <CreateExerciseForm
+          <ExerciseForm
             onCancel={() => setIsCreatingExercise(false)}
-            onCreated={(created) => {
+            onSaved={(createdExercise) => {
               setIsCreatingExercise(false);
-              setReloadKey((k) => k + 1);
-              setConfirmationMessage(
-                `Exercício próprio “${created.namePt ?? created.name}” adicionado ao seu catálogo.`,
+              refreshCatalog(
+                `“${nomeExercicio(createdExercise)}” criado. Já dá para usar nos treinos.`,
               );
+            }}
+            onUseExisting={(existingExercise) => {
+              setIsCreatingExercise(false);
+              setExerciseToAdd(existingExercise);
+            }}
+          />
+        )}
+
+        {exerciseToEdit && (
+          <ExerciseForm
+            key={exerciseToEdit.id}
+            exercise={exerciseToEdit}
+            onCancel={() => setExerciseToEdit(null)}
+            onSaved={(savedExercise) => {
+              setExerciseToEdit(null);
+              refreshCatalog(`“${nomeExercicio(savedExercise)}” atualizado.`);
             }}
           />
         )}
@@ -139,26 +173,40 @@ export default function ExerciciosPage() {
             cardActions={(exercise) => {
               const isFavorite = favoriteExerciseIds.has(exercise.id);
               return (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setExerciseToAdd(exercise)}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-brand px-3 text-xs font-extrabold text-white"
-                  >
-                    <NavIcon name="plus" className="h-3.5 w-3.5" strokeWidth={3} />
-                    Treino
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleFavorite(exercise)}
-                    aria-pressed={isFavorite}
-                    aria-label={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
-                    className={`ml-auto flex h-9 w-9 items-center justify-center rounded-full ${
-                      isFavorite ? 'bg-gold-bg text-gold' : 'bg-chip text-muted2'
-                    }`}
-                  >
-                    <NavIcon name={isFavorite ? 'star-filled' : 'star'} />
-                  </button>
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setExerciseToAdd(exercise)}
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-brand px-3 text-xs font-extrabold text-white"
+                    >
+                      <NavIcon name="plus" className="h-3.5 w-3.5" strokeWidth={3} />
+                      Treino
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleFavorite(exercise)}
+                      aria-pressed={isFavorite}
+                      aria-label={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+                      className={`ml-auto flex h-9 w-9 items-center justify-center rounded-full ${
+                        isFavorite ? 'bg-gold-bg text-gold' : 'bg-chip text-muted2'
+                      }`}
+                    >
+                      <NavIcon name={isFavorite ? 'star-filled' : 'star'} />
+                    </button>
+                  </div>
+                  {exercise.createdById && (
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => startEditing(exercise)}
+                        aria-label={`Editar ${nomeExercicio(exercise)}`}
+                        className="min-h-[40px] flex-1 rounded-xl bg-chip px-1 text-[13px] font-bold text-ink"
+                      >
+                        Editar
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             }}
