@@ -35,6 +35,8 @@ import {
   useOneTimePassword,
 } from '@/components/ui/one-time-password-banner';
 import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
+import { useAsyncData } from '@/lib/hooks/use-async-data';
+import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/screen-states';
 
 type PanelMode = 'ADMIN' | 'RECEPTION';
 
@@ -58,6 +60,8 @@ function roleBadgeStyle(role: Role): string {
   }
 }
 
+const listAccounts = () => usersApi.list();
+
 function describeError(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback;
 }
@@ -77,8 +81,10 @@ export function AccountManagementPanel({
 }) {
   const { user, linkedProfiles, switchProfile, logout, refreshUserSession } =
     useAuth();
-  const [accounts, setAccounts] = useState<UserSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const loadedAccounts = useAsyncData(listAccounts);
+  const { setData: setAccounts, reload: reloadAccounts } = loadedAccounts;
+  const accounts = useMemo(() => loadedAccounts.data ?? [], [loadedAccounts.data]);
+  const isUnknown = loadedAccounts.data === null;
   const [searchText, setSearchText] = useState('');
   const [roleFilter, setRoleFilter] = useState<AccountRoleFilter>('ALL');
   const [statusFilter, setStatusFilter] = useState<AccountStatusFilter>('all');
@@ -117,21 +123,9 @@ export function AccountManagementPanel({
     setIsDark(readInitialIsDark());
   }, []);
 
-  const loadAccounts = useCallback(async () => {
-    setLoading(true);
-    try {
-      const list = await usersApi.list();
-      setAccounts(list);
-    } catch (error) {
-      showError(describeError(error, 'Não foi possível carregar os cadastros.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [showError]);
-
   useEffect(() => {
-    void loadAccounts();
-  }, [loadAccounts, refreshSignal]);
+    if (refreshSignal > 0) void reloadAccounts();
+  }, [reloadAccounts, refreshSignal]);
 
   function toggleTheme() {
     const next = !isDark;
@@ -159,7 +153,7 @@ export function AccountManagementPanel({
 
   function handleAccountUpdated(updated: UserSummary) {
     setAccounts((current) =>
-      current
+      (current ?? [])
         .map((item) => (item.id === updated.id ? updated : item))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
     );
@@ -185,6 +179,15 @@ export function AccountManagementPanel({
   const { visibleAccounts, hasActiveFilter, totalAll, roleCounts, kpis } =
     filterSummary;
 
+  // zero só aparece quando é zero de verdade, não enquanto a lista não chegou
+  const formatCount = (count: number) => (isUnknown ? '–' : String(count));
+
+  function clearFilters() {
+    setSearchText('');
+    setStatusFilter('all');
+    setRoleFilter('ALL');
+  }
+
   const roleFilterChoices: { value: AccountRoleFilter; label: string; count: number }[] = isAdmin
     ? [
         { value: 'ALL', label: 'Todos', count: roleCounts.ALL },
@@ -204,11 +207,11 @@ export function AccountManagementPanel({
       {embedded && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+            <p className="text-xs font-extrabold text-muted2">
               Gestão de acessos
             </p>
             <h2 className="font-display text-xl font-extrabold text-ink">
-              Contas dos 4 perfis (Admin, Portaria, Personal e Alunos)
+              Contas de admin, portaria, personal e alunos
             </h2>
           </div>
           <button
@@ -220,7 +223,7 @@ export function AccountManagementPanel({
             }}
             className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
           >
-            {isCreating ? 'Fechar formulário' : '＋ Nova conta'}
+            {isCreating ? 'Fechar formulário' : 'Nova conta'}
           </button>
         </div>
       )}
@@ -231,32 +234,25 @@ export function AccountManagementPanel({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <KpiCard
           label="Contas visíveis"
-          value={kpis.visible}
+          value={formatCount(kpis.visible)}
           sub={hasActiveFilter ? `de ${totalAll} no total` : undefined}
         />
-        <KpiCard label="Ativas" value={kpis.active} tone="done" />
+        <KpiCard label="Ativas" value={formatCount(kpis.active)} tone="done" />
         <KpiCard
           label="Desativadas"
-          value={kpis.inactive}
+          value={formatCount(kpis.inactive)}
           tone={kpis.inactive > 0 ? 'skip' : undefined}
         />
         <KpiCard
           label={isAdmin ? 'Personais ativos' : 'Alunos ativos'}
-          value={isAdmin ? kpis.activePersonal : kpis.activeTrainee}
+          value={formatCount(isAdmin ? kpis.activePersonal : kpis.activeTrainee)}
         />
       </div>
 
         {errorMessage && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-card p-3.5 text-sm font-semibold text-brand-ink">
-            <span>{errorMessage}</span>
-            <button
-              type="button"
-              onClick={() => setErrorMessage(null)}
-              className="shrink-0 text-xs font-extrabold underline"
-            >
-              fechar
-            </button>
-          </div>
+          <Notice tone="error" onDismiss={() => setErrorMessage(null)}>
+            {errorMessage}
+          </Notice>
         )}
 
         {oneTimePassword.notice && (
@@ -269,16 +265,9 @@ export function AccountManagementPanel({
         )}
 
         {banner && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-done/40 bg-done-bg p-4 text-sm font-bold text-done-ink">
-            <span className="select-text break-words">{banner}</span>
-            <button
-              type="button"
-              onClick={() => setBanner(null)}
-              className="shrink-0 text-xs font-extrabold underline"
-            >
-              fechar
-            </button>
-          </div>
+          <Notice tone="success" onDismiss={() => setBanner(null)}>
+            {banner}
+          </Notice>
         )}
 
         {isCreating && (
@@ -287,7 +276,7 @@ export function AccountManagementPanel({
             onCancel={() => setIsCreating(false)}
             onCreated={async (created, temporaryPassword) => {
               setIsCreating(false);
-              await loadAccounts();
+              await reloadAccounts();
               onAccountsChanged?.();
               setErrorMessage(null);
               setBanner(null);
@@ -334,11 +323,7 @@ export function AccountManagementPanel({
               {hasActiveFilter && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setSearchText('');
-                    setStatusFilter('all');
-                    setRoleFilter('ALL');
-                  }}
+                  onClick={clearFilters}
                   className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-extrabold text-muted hover:text-ink"
                 >
                   Limpar
@@ -359,7 +344,7 @@ export function AccountManagementPanel({
                     : 'bg-chip text-muted hover:text-ink'
                 }`}
               >
-                {choice.label} · {choice.count}
+                {choice.label}{isUnknown ? '' : ` (${choice.count})`}
               </button>
             ))}
           </div>
@@ -367,20 +352,36 @@ export function AccountManagementPanel({
 
         {/* Lista de contas */}
         <section className="space-y-2.5">
-          {loading && (
-            <p className="py-10 text-center text-sm font-semibold text-muted2">
-              Carregando cadastros…
-            </p>
+          {loadedAccounts.hasFailed && (
+            <ErrorState
+              title="Não deu para carregar os cadastros"
+              onRetry={() => void reloadAccounts()}
+            />
           )}
-          {!loading && !errorMessage && visibleAccounts.length === 0 && (
-            <div className="rounded-2xl border border-line bg-card p-8 text-center">
-              <p className="text-sm font-bold text-muted2">
-                Nenhuma conta encontrada com os filtros atuais.
-              </p>
-            </div>
-          )}
-          {!loading &&
-            visibleAccounts.map((account) => (
+          {isUnknown && !loadedAccounts.hasFailed && <LoadingState rowCount={5} />}
+          {!isUnknown &&
+            visibleAccounts.length === 0 &&
+            (hasActiveFilter ? (
+              <EmptyState
+                icon="search"
+                title="Nenhuma conta com esses filtros"
+                action={{ label: 'Limpar filtros', onClick: clearFilters }}
+              >
+                Confira o nome, o @apelido ou o final do CPF.
+              </EmptyState>
+            ) : (
+              <EmptyState
+                icon="accounts"
+                title="Nenhum cadastro ainda"
+                action={{
+                  label: isAdmin ? 'Nova conta' : 'Novo aluno',
+                  onClick: () => setIsCreating(true),
+                }}
+              >
+                As contas criadas aparecem aqui.
+              </EmptyState>
+            ))}
+          {visibleAccounts.map((account) => (
               <AccountRow
                 key={account.id}
                 account={account}
@@ -416,7 +417,7 @@ export function AccountManagementPanel({
             <span className="font-display text-lg font-extrabold tracking-[0.18em] text-brand">
               RITMO
             </span>
-            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-on-inverse sm:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-extrabold text-on-inverse sm:inline-flex">
               <NavIcon name={isAdmin ? 'shield' : 'reception'} className="h-3.5 w-3.5" />
               <span>{isAdmin ? 'Administração' : 'Portaria'}</span>
             </span>
@@ -445,7 +446,7 @@ export function AccountManagementPanel({
             </button>
             <div className="hidden text-right sm:block">
               <p className="text-xs font-extrabold leading-tight">{user?.name}</p>
-              <p className="text-[11px] text-on-inverse-muted">@{user?.username}</p>
+              <p className="text-xs text-on-inverse-muted">@{user?.username}</p>
             </div>
             <button
               type="button"
@@ -486,8 +487,8 @@ export function AccountManagementPanel({
             {isCreating
               ? 'Fechar formulário'
               : isAdmin
-                ? '＋ Nova conta'
-                : '＋ Novo aluno'}
+                ? 'Nova conta'
+                : 'Novo aluno'}
           </button>
         </div>
       </div>
@@ -504,7 +505,7 @@ function KpiCard({
   tone,
 }: {
   label: string;
-  value: number;
+  value: string;
   sub?: string;
   tone?: 'done' | 'skip';
 }) {
@@ -518,7 +519,7 @@ function KpiCard({
     <div className="rounded-2xl border border-line bg-card px-4 py-3.5">
       <div className="flex items-baseline gap-1.5">
         <p className={`font-display text-2xl font-extrabold ${toneClass}`}>{value}</p>
-        {sub && <span className="text-[11px] font-bold text-muted2">{sub}</span>}
+        {sub && <span className="text-xs font-bold text-muted2">{sub}</span>}
       </div>
       <p className="mt-0.5 text-xs font-bold text-muted2">{label}</p>
     </div>
@@ -619,7 +620,7 @@ function CreateAccountForm({
 
       {isAdmin ? (
         <div className="space-y-2">
-          <p className="text-xs font-extrabold uppercase tracking-wide text-muted">
+          <p className="text-xs font-extrabold text-muted">
             Perfil da conta
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -639,10 +640,10 @@ function CreateAccountForm({
               </button>
             ))}
           </div>
-          <p className="text-[11px] font-semibold text-muted2">
+          <p className="text-xs font-semibold text-muted2">
             {role === 'ADMIN' || role === 'RECEPTION'
               ? `Conta de ${role === 'ADMIN' ? 'Admin' : 'Portaria'} exclusiva: exige CPF próprio (não pode compartilhar CPF com Personal ou Aluno).`
-              : 'Mesmo CPF permitido para criar um perfil Personal e um perfil Aluno para a mesma pessoa (habilita troca rápida ⇄ dentro do app).'}
+              : 'Mesmo CPF permitido para criar um perfil Personal e um perfil Aluno para a mesma pessoa (habilita a troca rápida de perfil dentro do app).'}
           </p>
         </div>
       ) : (
@@ -653,7 +654,7 @@ function CreateAccountForm({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <label className="block text-xs font-extrabold uppercase tracking-wide text-muted">
+          <label className="block text-xs font-extrabold text-muted">
             Nome completo
           </label>
           <input
@@ -666,7 +667,7 @@ function CreateAccountForm({
         </div>
 
         <div className="space-y-1">
-          <label className="block text-xs font-extrabold uppercase tracking-wide text-muted">
+          <label className="block text-xs font-extrabold text-muted">
             CPF
           </label>
           <input
@@ -679,7 +680,7 @@ function CreateAccountForm({
         </div>
 
         <div className="space-y-1">
-          <label className="block text-xs font-extrabold uppercase tracking-wide text-muted">
+          <label className="block text-xs font-extrabold text-muted">
             Apelido (@username)
           </label>
           <div className="relative">
@@ -696,14 +697,14 @@ function CreateAccountForm({
               className={`${inputClass} pl-8`}
             />
           </div>
-          <p className="text-[11px] font-semibold text-muted2">
-            Sugestão automática. Usado no vínculo Personal ↔ Aluno sem expor o CPF.
+          <p className="text-xs font-semibold text-muted2">
+            Sugestão automática. Usado no vínculo entre personal e aluno, sem expor o CPF.
           </p>
         </div>
 
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <label className="block text-xs font-extrabold uppercase tracking-wide text-muted">
+            <label className="block text-xs font-extrabold text-muted">
               Senha inicial temporária
             </label>
             <div className="flex gap-2">
@@ -731,8 +732,8 @@ function CreateAccountForm({
             placeholder="Mín. 8 chars (letra, número e especial)"
             className={inputClass}
           />
-          <p className="text-[11px] font-semibold text-muted2">
-            <span className={check.minLength ? 'text-done' : ''}>8+ chars</span> ·{' '}
+          <p className="text-xs font-semibold text-muted2">
+            <span className={check.minLength ? 'text-done' : ''}>8+ caracteres</span> ·{' '}
             <span className={check.hasLetter ? 'text-done' : ''}>letra</span> ·{' '}
             <span className={check.hasNumber ? 'text-done' : ''}>número</span> ·{' '}
             <span className={check.hasSpecial ? 'text-done' : ''}>especial</span>
@@ -896,28 +897,28 @@ function AccountRow({
         <TraineeAvatar name={account.name} size={44} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <p className="truncate text-sm font-extrabold text-ink">{account.name}</p>
+            <p className="break-words text-sm font-extrabold text-ink">{account.name}</p>
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${roleBadgeStyle(
+              className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${roleBadgeStyle(
                 account.role,
               )}`}
             >
               {roleLabel(account.role)}
             </span>
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+              className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${
                 account.active ? 'bg-done-bg text-done-ink' : 'bg-skip-bg text-skip'
               }`}
             >
               {account.active ? 'Ativo' : 'Desativado'}
             </span>
             {account.mustChangePassword && (
-              <span className="rounded-full bg-gold-bg px-2 py-0.5 text-[10px] font-extrabold text-gold">
+              <span className="rounded-full bg-gold-bg px-2 py-0.5 text-xs font-extrabold text-gold">
                 Trocar senha
               </span>
             )}
             {isSelf && (
-              <span className="rounded-full bg-chip px-2 py-0.5 text-[10px] font-extrabold text-muted">
+              <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-extrabold text-muted">
                 Você
               </span>
             )}
@@ -927,7 +928,7 @@ function AccountRow({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
           {canEdit && (
             <button
               type="button"
@@ -984,7 +985,7 @@ function AccountRow({
             </button>
           )}
           {!account.active && !canReactivate && !isAdmin && account.role === 'PERSONAL' && (
-            <span className="text-[11px] font-bold text-muted2">
+            <span className="text-xs font-bold text-muted2">
               Reativação via Admin
             </span>
           )}
@@ -993,7 +994,7 @@ function AccountRow({
 
       {action === 'edit' && (
         <div className="mt-3 space-y-2.5 rounded-2xl border border-line bg-paper p-3.5">
-          <p className="text-xs font-extrabold uppercase tracking-wide text-muted">
+          <p className="text-xs font-extrabold text-muted">
             Editar dados cadastrais
           </p>
           <div className="grid gap-2 sm:grid-cols-3">
@@ -1061,7 +1062,7 @@ function AccountRow({
       {action === 'reset' && (
         <div className="mt-3 space-y-2.5 rounded-2xl border border-line bg-paper p-3.5">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-muted">
+            <p className="text-xs font-extrabold text-muted">
               Redefinir senha temporária
             </p>
             <div className="flex items-center gap-3">
@@ -1095,7 +1096,7 @@ function AccountRow({
             placeholder="Nova senha forte (8+ chars, letra, número e especial)"
             className={inputClass}
           />
-          <p className="text-[11px] font-semibold text-muted2">
+          <p className="text-xs font-semibold text-muted2">
             O usuário precisará definir uma nova senha pessoal assim que entrar com esta senha temporária.
           </p>
           {rowError && (

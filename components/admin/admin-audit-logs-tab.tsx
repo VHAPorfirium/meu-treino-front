@@ -11,6 +11,7 @@ import {
   resolvePeriodFromIso,
   type EventTone,
 } from '@/lib/admin/formatters';
+import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/screen-states';
 
 type PeriodKey = '24h' | '7d' | '30d' | 'all';
 
@@ -65,7 +66,8 @@ export function AdminAuditLogsTab({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [hasLoadFailed, setHasLoadFailed] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
 
   useEffect(() => {
@@ -83,7 +85,7 @@ export function AdminAuditLogsTab({
   const loadLogs = useCallback(async () => {
     const seq = ++requestSeqRef.current;
     setLoading(true);
-    setError(null);
+    setHasLoadFailed(false);
     try {
       // Calcula o timestamp de corte DENTRO do efeito — nunca no corpo do render
       // (evita nova string a cada render e loop infinito de requisições).
@@ -100,13 +102,8 @@ export function AdminAuditLogsTab({
       if (page.scope) setAuditScope(page.scope);
       setItems(page.items);
       setTotal(page.total);
-    } catch (err) {
-      if (seq !== requestSeqRef.current) return;
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : 'Não foi possível carregar o histórico de auditoria.',
-      );
+    } catch {
+      if (seq === requestSeqRef.current) setHasLoadFailed(true);
     } finally {
       if (seq === requestSeqRef.current) {
         setLoading(false);
@@ -138,7 +135,7 @@ export function AdminAuditLogsTab({
   async function handleExportCsv() {
     if (exporting) return;
     setExporting(true);
-    setError(null);
+    setExportError(null);
     try {
       await adminApi.downloadAccessLogsCsv({
         event: eventFilter || undefined,
@@ -147,7 +144,7 @@ export function AdminAuditLogsTab({
         from: resolvePeriodFromIso(period),
       });
     } catch (err) {
-      setError(
+      setExportError(
         err instanceof ApiError
           ? err.message
           : 'Não foi possível exportar o CSV de auditoria.',
@@ -166,7 +163,7 @@ export function AdminAuditLogsTab({
       <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+            <p className="text-xs font-extrabold text-muted2">
               {canViewTechnical
                 ? 'Auditoria da plataforma (retenção 90 dias)'
                 : 'Histórico de atividades da academia (retenção 90 dias)'}
@@ -278,36 +275,38 @@ export function AdminAuditLogsTab({
             ))}
           </div>
 
-          <p className="text-xs font-bold text-muted2">
-            {total > 0
-              ? `Mostrando ${showingFrom}–${showingTo} de ${total} registro${total > 1 ? 's' : ''}`
-              : '0 registros encontrados'}
-          </p>
+          {!loading && total > 0 && (
+            <p className="text-xs font-bold text-muted2">
+              Mostrando {showingFrom} a {showingTo} de {total} registro{total > 1 ? 's' : ''}
+            </p>
+          )}
         </div>
       </section>
 
-      {error && (
-        <p className="rounded-2xl border border-brand/30 bg-card p-3.5 text-sm font-semibold text-brand-ink">
-          {error}
-        </p>
+      {exportError && (
+        <Notice tone="error" onDismiss={() => setExportError(null)}>
+          {exportError}
+        </Notice>
       )}
 
-      {loading && (
-        <p className="py-10 text-center text-sm font-semibold text-muted2">
-          Carregando histórico de auditoria…
-        </p>
+      {loading && <LoadingState rowCount={5} />}
+
+      {!loading && hasLoadFailed && (
+        <ErrorState title="Não deu para carregar a auditoria" onRetry={() => void loadLogs()} />
       )}
 
-      {!loading && items.length === 0 && !error && (
-        <div className="rounded-2xl border border-line bg-card p-8 text-center">
-          <p className="text-sm font-bold text-muted2">
-            Nenhuma atividade encontrada para os filtros selecionados.
-          </p>
-        </div>
+      {!loading && !hasLoadFailed && items.length === 0 && (
+        <EmptyState
+          icon="search"
+          title="Nenhuma atividade com esses filtros"
+          action={{ label: 'Limpar filtros', onClick: clearFilters }}
+        >
+          Escolha um período maior ou outro tipo de atividade.
+        </EmptyState>
       )}
 
       {/* Lista responsiva */}
-      {!loading && items.length > 0 && (
+      {!loading && !hasLoadFailed && items.length > 0 && (
         <section className="space-y-2">
           {items.map((log) => {
             const view = formatAuditLogForDisplay(log, auditScope);
@@ -320,7 +319,7 @@ export function AdminAuditLogsTab({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${eventBadgeClasses(
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${eventBadgeClasses(
                         view.tone,
                       )}`}
                     >
@@ -330,12 +329,12 @@ export function AdminAuditLogsTab({
                       {view.targetLabel}
                     </span>
                     {view.actorLabel && (
-                      <span className="select-text rounded-full bg-chip px-2 py-0.5 text-[10px] font-bold text-muted">
+                      <span className="select-text rounded-full bg-chip px-2 py-0.5 text-xs font-bold text-muted">
                         {view.actorLabel}
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-[11px] font-bold text-muted2">
+                  <span className="font-mono text-xs font-bold text-muted2">
                     {formatDateTimeBr(log.createdAt)}
                   </span>
                 </div>
@@ -349,7 +348,7 @@ export function AdminAuditLogsTab({
                 )}
 
                 {view.showTechnicalDetails && view.technicalMeta && (
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line/70 pt-2 text-[11px] font-semibold text-muted2">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line/70 pt-2 text-xs font-semibold text-muted2">
                     {view.technicalMeta.ip && (
                       <span className="select-text break-all font-mono">
                         IP {view.technicalMeta.ip}
@@ -366,7 +365,7 @@ export function AdminAuditLogsTab({
                     {view.technicalMeta.requestId && (
                       <span
                         title={view.technicalMeta.requestId}
-                        className="select-text font-mono text-[10px]"
+                        className="select-text font-mono text-xs"
                       >
                         req:{view.technicalMeta.requestId.slice(0, 12)}
                       </span>
@@ -388,7 +387,7 @@ export function AdminAuditLogsTab({
             onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_SIZE))}
             className="rounded-xl border border-line bg-paper px-3.5 py-1.5 text-xs font-extrabold text-ink disabled:opacity-40"
           >
-            ← Anterior
+            Anterior
           </button>
           <span className="text-xs font-bold text-muted2">
             Página {Math.floor(offset / PAGE_SIZE) + 1} de{' '}
@@ -400,7 +399,7 @@ export function AdminAuditLogsTab({
             onClick={() => setOffset((prev) => prev + PAGE_SIZE)}
             className="rounded-xl border border-line bg-paper px-3.5 py-1.5 text-xs font-extrabold text-ink disabled:opacity-40"
           >
-            Próxima →
+            Próxima
           </button>
         </div>
       )}

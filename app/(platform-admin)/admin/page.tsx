@@ -5,7 +5,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { AdminOverview } from '@/lib/types';
 import { adminApi } from '@/lib/api/endpoints';
 import { limpar as limparCache } from '@/lib/api/cache-modulo';
-import { ApiError } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/auth-context';
 import {
   buildAdminTabSearch,
@@ -18,10 +17,13 @@ import { AdminPerformanceTab } from '@/components/admin/admin-performance-tab';
 import { AdminAuditLogsTab } from '@/components/admin/admin-audit-logs-tab';
 import { AccountManagementPanel } from '@/components/accounts/account-management-panel';
 import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
+import { AppLoading } from '@/components/layout/app-loading';
+import { ScrollableRow } from '@/components/navigation/scrollable-row';
+import { ErrorState, LoadingState } from '@/components/ui/screen-states';
 
 const TABS: { value: AdminTab; label: string; icon: NavIconName }[] = [
-  { value: 'overview', label: 'Visão Geral', icon: 'overview' },
-  { value: 'accounts', label: 'Contas & Equipe', icon: 'accounts' },
+  { value: 'overview', label: 'Visão geral', icon: 'overview' },
+  { value: 'accounts', label: 'Contas e equipe', icon: 'accounts' },
   { value: 'audit', label: 'Auditoria', icon: 'audit' },
   { value: 'performance', label: 'Saúde técnica', icon: 'performance' },
 ];
@@ -42,7 +44,7 @@ function PlatformAdminPageContent() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
   const [auditIpFilter, setAuditIpFilter] = useState('');
   const [refreshSeq, setRefreshSeq] = useState(0);
   const [isDark, setIsDark] = useState(false);
@@ -56,10 +58,11 @@ function PlatformAdminPageContent() {
 
   const selectTab = useCallback(
     (nextTab: AdminTab) => {
+      if (nextTab === activeTab) return;
       const nextSearch = buildAdminTabSearch(searchParams.toString(), nextTab);
-      router.replace(`${pathname}${nextSearch}`, { scroll: false });
+      router.push(`${pathname}${nextSearch}`, { scroll: false });
     },
-    [pathname, router, searchParams],
+    [activeTab, pathname, router, searchParams],
   );
 
   const fetchOverview = useCallback(
@@ -67,19 +70,14 @@ function PlatformAdminPageContent() {
       const seq = ++requestSeqRef.current;
       if (silent || hasOverviewRef.current) setRefreshing(true);
       else setLoading(true);
-      setError(null);
+      setHasFailed(false);
       try {
         const data = await adminApi.overview(windowMinutes);
         if (seq !== requestSeqRef.current) return;
         hasOverviewRef.current = true;
         setOverview(data);
-      } catch (err) {
-        if (seq !== requestSeqRef.current) return;
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : 'Não foi possível carregar os indicadores da academia.',
-        );
+      } catch {
+        if (seq === requestSeqRef.current) setHasFailed(true);
       } finally {
         if (seq === requestSeqRef.current) {
           setLoading(false);
@@ -122,6 +120,7 @@ function PlatformAdminPageContent() {
     void fetchOverview(true);
   }
 
+  const isOverviewNeeded = activeTab === 'overview' || activeTab === 'performance';
   const lastUpdatedLabel = overview
     ? new Date(overview.generatedAt).toLocaleTimeString('pt-BR', {
         hour: '2-digit',
@@ -143,7 +142,7 @@ function PlatformAdminPageContent() {
             <span className="font-display text-lg font-extrabold tracking-[0.18em] text-brand">
               RITMO
             </span>
-            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-on-inverse sm:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-extrabold text-on-inverse sm:inline-flex">
               <NavIcon name="shield" className="h-3.5 w-3.5" />
               <span>Administração</span>
             </span>
@@ -155,9 +154,9 @@ function PlatformAdminPageContent() {
                 href={safeGrafanaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="shrink-0 rounded-full bg-white/10 px-2.5 py-1.5 text-[11px] font-extrabold text-on-inverse transition hover:bg-white/15 sm:px-3 sm:text-xs"
+                className="shrink-0 rounded-full bg-white/10 px-2.5 py-1.5 text-xs font-extrabold text-on-inverse transition hover:bg-white/15 sm:px-3 sm:text-xs"
               >
-                Grafana ↗
+                Grafana
               </a>
             )}
             <button
@@ -170,7 +169,7 @@ function PlatformAdminPageContent() {
             </button>
             <div className="hidden text-right sm:block">
               <p className="text-xs font-extrabold leading-tight">{user?.name}</p>
-              <p className="text-[11px] text-on-inverse-muted">@{user?.username}</p>
+              <p className="text-xs text-on-inverse-muted">@{user?.username}</p>
             </div>
             <button
               type="button"
@@ -181,6 +180,32 @@ function PlatformAdminPageContent() {
             </button>
           </div>
         </div>
+        {/* fica no topo fixo para a aba atual estar sempre visível */}
+        <nav
+          aria-label="Seções do painel administrativo"
+          className="mx-auto mt-3 max-w-6xl px-4 sm:px-6 md:px-8"
+        >
+          <ScrollableRow activeKey={activeTab} tone="inverse" className="gap-1.5">
+            {TABS.map((tab) => {
+              const isActive = activeTab === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  data-active={isActive}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => selectTab(tab.value)}
+                  className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold transition active:scale-95 ${
+                    isActive ? 'bg-brand text-white' : 'bg-white/10 text-on-inverse/90'
+                  }`}
+                >
+                  <NavIcon name={tab.icon} className="h-4 w-4" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </ScrollableRow>
+        </nav>
       </header>
 
       {/* Cabeçalho e navegação em abas */}
@@ -192,7 +217,7 @@ function PlatformAdminPageContent() {
                 Indicadores da academia, equipe, auditoria e saúde técnica
               </p>
               <h1 className="font-display text-[26px] font-extrabold leading-tight tracking-tight sm:text-[32px]">
-                Painel Administrativo
+                Painel administrativo
               </h1>
             </div>
 
@@ -204,6 +229,7 @@ function PlatformAdminPageContent() {
               )}
               <button
                 type="button"
+                aria-pressed={autoRefresh}
                 onClick={() => setAutoRefresh((v) => !v)}
                 className={`rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
                   autoRefresh
@@ -211,7 +237,7 @@ function PlatformAdminPageContent() {
                     : 'border-line bg-card text-muted hover:text-ink'
                 }`}
               >
-                {autoRefresh ? '● Auto 30s' : 'Auto 30s'}
+                Atualizar a cada 30 s
               </button>
               <button
                 type="button"
@@ -219,61 +245,22 @@ function PlatformAdminPageContent() {
                 onClick={handleManualRefresh}
                 className="rounded-xl bg-brand px-3.5 py-2 text-xs font-extrabold text-white shadow-brand transition active:scale-95 disabled:opacity-60"
               >
-                {refreshing ? 'Atualizando…' : '↻ Atualizar'}
+                {refreshing ? 'Atualizando…' : 'Atualizar'}
               </button>
             </div>
           </div>
-
-          <nav
-            aria-label="Seções do painel administrativo"
-            className="no-scrollbar -mb-px flex gap-5 overflow-x-auto"
-          >
-            {TABS.map((tab) => {
-              const selected = activeTab === tab.value;
-              return (
-                <button
-                  key={tab.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => selectTab(tab.value)}
-                  className={`flex shrink-0 items-center gap-1.5 border-b-[2.5px] py-3 text-sm font-extrabold transition ${
-                    selected
-                      ? 'border-brand text-ink'
-                      : 'border-transparent text-muted2 hover:text-ink'
-                  }`}
-                >
-                  <NavIcon name={tab.icon} className="h-4 w-4" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </nav>
         </div>
       </div>
 
       {/* Conteúdo */}
       <main className="mx-auto max-w-6xl space-y-5 p-4 pb-16 sm:p-6 md:p-8">
-        {error && activeTab !== 'accounts' && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-card p-3.5 text-sm font-semibold text-brand-ink">
-            <span>{error}</span>
-            <button
-              type="button"
-              onClick={() => void fetchOverview(false)}
-              className="shrink-0 text-xs font-extrabold underline"
-            >
-              tentar novamente
-            </button>
-          </div>
+        {isOverviewNeeded && hasFailed && (
+          <ErrorState
+            title="Não deu para carregar os indicadores"
+            onRetry={() => void fetchOverview()}
+          />
         )}
-
-        {(activeTab === 'overview' || activeTab === 'performance') &&
-          loading &&
-          !overview && (
-            <p className="py-12 text-center text-sm font-semibold text-muted2">
-              Carregando indicadores da academia…
-            </p>
-          )}
+        {isOverviewNeeded && loading && !overview && <LoadingState rowCount={5} />}
 
         {activeTab === 'overview' && overview && (
           <AdminOverviewTab
@@ -321,13 +308,7 @@ function PlatformAdminPageContent() {
 
 export default function PlatformAdminPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-sand text-sm font-semibold text-muted2">
-          Carregando painel administrativo…
-        </div>
-      }
-    >
+    <Suspense fallback={<AppLoading />}>
       <PlatformAdminPageContent />
     </Suspense>
   );
