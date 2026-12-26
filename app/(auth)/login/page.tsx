@@ -1,262 +1,217 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/auth/auth-context';
-import { roleLabel, userHome } from '@/lib/auth/storage';
-import {
-  formatLoginIdentifierInput,
-  validateLoginIdentifier,
-} from '@/lib/auth/credentials';
 import type { ProfileChoice, Role } from '@/lib/types';
-import { ApiError } from '@/lib/api/client';
+import { useAuth } from '@/lib/auth/auth-context';
+import { formatLoginIdentifierInput } from '@/lib/auth/credentials';
+import { roleLabel, userHome } from '@/lib/auth/storage';
+import { LOGIN_ERROR_RULES, type LoginField, validateLoginFields } from '@/lib/forms/login-fields';
+import { useFormErrors } from '@/lib/forms/use-form-errors';
 import { triggerHaptic } from '@/lib/haptics';
 import { unlockAudio } from '@/lib/audio';
 import { AppLoading } from '@/components/layout/app-loading';
+import { FormError, PasswordField, TextField } from '@/components/ui/form-field';
 import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
 
-function roleIcon(role: Role): NavIconName {
-  switch (role) {
-    case 'PERSONAL':
-      return 'workouts';
-    case 'TRAINEE':
-      return 'today';
-    case 'RECEPTION':
-      return 'reception';
-    case 'ADMIN':
-      return 'shield';
-  }
-}
+const ROLE_ICONS: Record<Role, NavIconName> = {
+  PERSONAL: 'workouts',
+  TRAINEE: 'today',
+  RECEPTION: 'reception',
+  ADMIN: 'shield',
+};
 
 export default function LoginPage() {
   const { user, loading, login } = useAuth();
   const router = useRouter();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [profileChoices, setProfileChoices] = useState<ProfileChoice[] | null>(
-    null,
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [profileChoices, setProfileChoices] = useState<ProfileChoice[] | null>(null);
+  const [isEntering, setIsEntering] = useState(false);
+  const {
+    formRef,
+    fieldErrors,
+    generalError,
+    clearErrors,
+    clearField,
+    showFieldErrors,
+    showRequestError,
+  } = useFormErrors<LoginField>();
 
   useEffect(() => {
-    if (!loading && user) {
-      router.replace(userHome(user));
-    }
+    if (!loading && user) router.replace(userHome(user));
   }, [user, loading, router]);
 
-  async function submitCredentials(selectedRole?: Role) {
-    if (busy) return;
+  async function enter(selectedRole?: Role) {
+    if (isEntering) return;
     unlockAudio();
-
-    const idCheck = validateLoginIdentifier(identifier);
-    if (!idCheck.valid) {
+    if (showFieldErrors(validateLoginFields({ identifier, password }))) {
       triggerHaptic('warning');
-      setError(idCheck.error);
-      return;
-    }
-    if (!password) {
-      triggerHaptic('warning');
-      setError('Informe sua senha.');
       return;
     }
 
     triggerHaptic('medium');
-    setBusy(true);
-    setError(null);
+    setIsEntering(true);
     try {
-      const result = await login(idCheck.identifier, password, selectedRole);
-      if (result.requiresProfileSelection) {
-        triggerHaptic('light');
-        setProfileChoices(result.profiles);
-        return;
-      }
+      const result = await login(identifier.trim(), password, selectedRole);
+      if (result.requiresProfileSelection) setProfileChoices(result.profiles);
       triggerHaptic('success');
-    } catch (err) {
+    } catch (error) {
       triggerHaptic('warning');
-      const isUnauthorized = err instanceof ApiError && err.status === 401;
-      if (!selectedRole || isUnauthorized) {
-        setProfileChoices(null);
-        setPassword('');
-      }
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : 'Não foi possível entrar. Tente novamente.',
-      );
+      // volta ao formulário com tudo preenchido: a pessoa confere e corrige
+      setProfileChoices(null);
+      showRequestError(error, LOGIN_ERROR_RULES);
     } finally {
-      setBusy(false);
+      setIsEntering(false);
     }
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    void submitCredentials();
-  }
-
-  if (loading || user) {
-    return <AppLoading label="Conferindo seu acesso" />;
-  }
-
-  const inputClass =
-    'w-full rounded-xl border border-line bg-paper px-4 py-3 text-base font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none transition';
+  if (loading || user) return <AppLoading label="Conferindo seu acesso" />;
 
   return (
-    <div className="app-shell safe-top safe-bottom items-center justify-center px-5 py-8 sm:px-6">
-      <div className="w-full max-w-md">
-        <div className="flex flex-col items-center text-center">
-          <div className="font-display text-[32px] font-extrabold uppercase tracking-[0.22em] text-brand">
-            Ritmo
-          </div>
-          <h1 className="mt-5 font-display text-[26px] font-extrabold tracking-tight text-ink">
-            {profileChoices ? 'Escolha seu perfil' : 'Que bom te ver de novo'}
+    <main className="app-shell safe-top safe-bottom justify-center px-5 py-8">
+      <p className="font-display text-[22px] font-extrabold uppercase tracking-[0.22em] text-brand">
+        Ritmo
+      </p>
+
+      {profileChoices ? (
+        <ProfileSelection
+          profiles={profileChoices}
+          isEntering={isEntering}
+          onSelect={(role) => void enter(role)}
+          onBack={() => {
+            setProfileChoices(null);
+            clearErrors();
+          }}
+        />
+      ) : (
+        <>
+          <h1 className="mt-6 font-display text-[34px] font-extrabold leading-tight tracking-tight text-ink">
+            Entrar
           </h1>
-          <p className="mt-1.5 text-sm font-semibold text-muted2">
-            {profileChoices
-              ? 'Seu CPF está vinculado a mais de um perfil. Como deseja entrar agora?'
-              : 'Entre com seu CPF ou apelido e senha — seu perfil é identificado automaticamente.'}
-          </p>
-        </div>
-
-        {profileChoices ? (
-          <div className="mt-7 space-y-3 rounded-3xl border border-line bg-card p-6 shadow-soft sm:p-7">
-            {profileChoices.map((profile) => (
-              <button
-                key={profile.role}
-                type="button"
-                disabled={busy}
-                onClick={() => void submitCredentials(profile.role)}
-                className="flex w-full items-center gap-3.5 rounded-2xl border border-line bg-paper p-4 text-left transition hover:border-brand active:scale-[0.99] disabled:opacity-60"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-chip text-ink">
-                  <NavIcon name={roleIcon(profile.role)} className="h-5 w-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-extrabold text-ink">
-                    Entrar como {roleLabel(profile.role)}
-                  </span>
-                  <span className="block truncate text-xs font-bold text-muted2">
-                    {profile.name} · @{profile.username}
-                  </span>
-                </span>
-                <NavIcon name="chevron-right" className="h-5 w-5 shrink-0 text-muted" />
-              </button>
-            ))}
-
-            {error && (
-              <p
-                role="alert"
-                className="rounded-xl border border-brand/30 bg-brand/10 px-3.5 py-2.5 text-sm font-semibold text-brand-ink"
-              >
-                {error}
-              </p>
-            )}
-
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setProfileChoices(null);
-                setError(null);
-              }}
-              className="w-full pt-1 text-center text-xs font-extrabold text-muted2 hover:text-ink"
-            >
-              Voltar e alterar credenciais
-            </button>
-          </div>
-        ) : (
           <form
-            onSubmit={handleSubmit}
+            ref={formRef}
+            onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              void enter();
+            }}
             noValidate
-            className="mt-7 space-y-4 rounded-3xl border border-line bg-card p-6 shadow-soft sm:p-7"
+            className="mt-6 space-y-5"
           >
-            <div className="space-y-1.5">
-              <label
-                htmlFor="login-identifier"
-                className="block text-xs font-extrabold text-muted"
-              >
-                CPF ou apelido
-              </label>
-              <input
-                id="login-identifier"
-                name="username"
-                type="text"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                inputMode="text"
-                placeholder="000.000.000-00 ou seu.apelido"
-                value={identifier}
-                disabled={busy}
-                onChange={(e) => {
-                  setError(null);
-                  setIdentifier(formatLoginIdentifierInput(e.target.value));
-                }}
-                className={inputClass}
-              />
-              <p className="text-xs font-semibold text-muted2">
-                Você pode entrar com seu CPF ou com seu apelido (ex.: gabriel.silva).
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="login-password"
-                className="block text-xs font-extrabold text-muted"
-              >
-                Senha
-              </label>
-              <div className="relative">
-                <input
-                  id="login-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  placeholder="Sua senha"
-                  value={password}
-                  disabled={busy}
-                  onChange={(e) => {
-                    setError(null);
-                    setPassword(e.target.value);
-                  }}
-                  className={`${inputClass} pr-20`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-muted hover:bg-chip hover:text-ink"
-                >
-                  {showPassword ? 'Ocultar' : 'Mostrar'}
-                </button>
-              </div>
-            </div>
-
-            {error && (
-              <p
-                role="alert"
-                className="rounded-xl border border-brand/30 bg-brand/10 px-3.5 py-2.5 text-sm font-semibold text-brand-ink animate-shake"
-              >
-                {error}
-              </p>
-            )}
-
+            <TextField
+              label="CPF ou apelido"
+              error={fieldErrors.identifier}
+              name="username"
+              value={identifier}
+              onChange={(event) => {
+                clearField('identifier');
+                setIdentifier(formatLoginIdentifierInput(event.target.value));
+              }}
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="000.000.000-00 ou nome.sobrenome"
+            />
+            <PasswordField
+              label="Senha"
+              error={fieldErrors.password}
+              name="password"
+              value={password}
+              onChange={(event) => {
+                clearField('password');
+                setPassword(event.target.value);
+              }}
+              autoComplete="current-password"
+            />
+            <FormError>{generalError}</FormError>
             <button
               type="submit"
-              disabled={busy}
-              className="w-full rounded-xl bg-brand py-3.5 text-base font-extrabold text-white shadow-brand transition active:scale-[0.99] disabled:opacity-60"
+              disabled={isEntering}
+              className="min-h-[56px] w-full rounded-2xl bg-brand text-lg font-extrabold text-white shadow-brand transition active:scale-[0.99] disabled:opacity-60"
             >
-              {busy ? 'Entrando…' : 'Entrar'}
+              {isEntering ? 'Entrando…' : 'Entrar'}
             </button>
           </form>
-        )}
+          <AccessHelp />
+        </>
+      )}
+    </main>
+  );
+}
 
-        <p className="mt-6 text-center text-xs font-bold text-muted2">
-          Esqueceu sua senha? Peça a redefinição na recepção ou ao administrador.
-        </p>
+/** Como conseguir acesso hoje: a recepção cadastra e gera senha nova. */
+function AccessHelp() {
+  return (
+    <dl className="mt-8 space-y-4 border-t border-line pt-6 text-[15px]">
+      <div>
+        <dt className="font-extrabold text-ink">Esqueceu a senha?</dt>
+        <dd className="mt-0.5 font-medium text-muted">
+          Peça uma senha nova na recepção. Ela é gerada na hora.
+        </dd>
       </div>
-    </div>
+      <div>
+        <dt className="font-extrabold text-ink">Primeiro acesso?</dt>
+        <dd className="mt-0.5 font-medium text-muted">
+          Use a senha temporária que veio com o seu cadastro. Ainda não tem? Fale com a recepção ou
+          com seu personal.
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+/** Quem é aluno e personal com o mesmo CPF escolhe como entrar. */
+function ProfileSelection({
+  profiles,
+  isEntering,
+  onSelect,
+  onBack,
+}: {
+  profiles: ProfileChoice[];
+  isEntering: boolean;
+  onSelect: (role: Role) => void;
+  onBack: () => void;
+}) {
+  return (
+    <>
+      <h1 className="mt-6 font-display text-[34px] font-extrabold leading-tight tracking-tight text-ink">
+        Como você quer entrar?
+      </h1>
+      <p className="mt-2 text-[15px] font-medium text-muted">
+        Você tem mais de um perfil. Dá para trocar depois, sem sair do app.
+      </p>
+      <div className="mt-6 space-y-3">
+        {profiles.map((profile) => (
+          <button
+            key={profile.role}
+            type="button"
+            disabled={isEntering}
+            onClick={() => onSelect(profile.role)}
+            className="flex min-h-[72px] w-full items-center gap-3.5 rounded-2xl border border-line bg-card px-4 text-left transition active:scale-[0.99] disabled:opacity-60"
+          >
+            <NavIcon name={ROLE_ICONS[profile.role]} className="h-6 w-6 shrink-0 text-muted" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-extrabold text-ink">
+                {roleLabel(profile.role)}
+              </span>
+              <span className="block truncate text-sm font-semibold text-muted">
+                @{profile.username}
+              </span>
+            </span>
+            <NavIcon name="chevron-right" className="h-5 w-5 shrink-0 text-muted" />
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        disabled={isEntering}
+        onClick={onBack}
+        className="mt-4 inline-flex min-h-[48px] items-center gap-2 text-[15px] font-bold text-muted"
+      >
+        <NavIcon name="arrow-left" />
+        Voltar
+      </button>
+    </>
   );
 }
