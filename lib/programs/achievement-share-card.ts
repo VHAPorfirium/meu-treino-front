@@ -31,6 +31,41 @@ function drawCenteredLines(
   lines.forEach((line, lineIndex) => context.fillText(line, STORY_WIDTH / 2, startY + lineIndex * lineHeight));
 }
 
+/** Medalha dourada com fita e estrela (emoji muda de desenho em cada aparelho). */
+function drawMedal(context: CanvasRenderingContext2D, centerX: number, centerY: number) {
+  const medalRadius = 170;
+  context.fillStyle = '#B45309';
+  for (const side of [-1, 1]) {
+    context.beginPath();
+    context.moveTo(centerX + side * 30, centerY - 120);
+    context.lineTo(centerX + side * 60, centerY - 330);
+    context.lineTo(centerX + side * 170, centerY - 330);
+    context.lineTo(centerX + side * 110, centerY - 90);
+    context.closePath();
+    context.fill();
+  }
+
+  context.fillStyle = '#F5C451';
+  context.beginPath();
+  context.arc(centerX, centerY, medalRadius, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = '#B45309';
+  context.lineWidth = 10;
+  context.beginPath();
+  context.arc(centerX, centerY, medalRadius - 30, 0, Math.PI * 2);
+  context.stroke();
+
+  context.fillStyle = '#B45309';
+  context.beginPath();
+  for (let pointIndex = 0; pointIndex < 10; pointIndex++) {
+    const pointRadius = pointIndex % 2 === 0 ? 92 : 40;
+    const angle = (pointIndex * Math.PI) / 5 - Math.PI / 2;
+    context.lineTo(centerX + pointRadius * Math.cos(angle), centerY + pointRadius * Math.sin(angle));
+  }
+  context.closePath();
+  context.fill();
+}
+
 /** Desenha o card da conquista no formato Stories (1080×1920) e devolve um PNG. */
 export async function createAchievementShareImage(programReport: ProgramReport): Promise<Blob> {
   const canvas = document.createElement('canvas');
@@ -46,8 +81,7 @@ export async function createAchievementShareImage(programReport: ProgramReport):
   context.fillRect(0, 0, STORY_WIDTH, STORY_HEIGHT);
 
   context.textAlign = 'center';
-  context.font = '320px serif';
-  context.fillText('🥇', STORY_WIDTH / 2, 700);
+  drawMedal(context, STORY_WIDTH / 2, 540);
 
   context.fillStyle = '#F5C451';
   context.font = 'bold 88px sans-serif';

@@ -10,6 +10,11 @@ export function buildAchievementTitle(programReport: ProgramReport): string {
   return `${label} concluído com sucesso!`;
 }
 
+/** "Desafio 30 Dias Concluído" — a mesma frase, curta, para o card da medalha. */
+export function buildAchievementShortTitle(programReport: ProgramReport): string {
+  return buildAchievementTitle(programReport).replace(/ com sucesso!$/i, '');
+}
+
 /** "30 dias de foco · 24 treinos realizados · +18% de evolução de carga" */
 export function buildAchievementStatsLine(programReport: ProgramReport): string {
   const statParts = [
