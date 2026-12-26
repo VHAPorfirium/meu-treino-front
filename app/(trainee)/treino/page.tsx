@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect } from 'react';
 import Link from 'next/link';
-import type { CurrentProgram, Workout } from '@/lib/types';
+import type { CurrentProgram, Reschedule, Workout } from '@/lib/types';
 import { useAuth } from '@/lib/auth/auth-context';
 import { wireAutoFlush } from '@/lib/offline/queue';
 import { useCurrentProgram } from '@/lib/programs/use-current-program';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
-import { resolveTodayPlan, type TodayPlan } from '@/lib/trainee/today-plan';
+import { listPendingForToday, resolveTodayPlan, type TodayPlan } from '@/lib/trainee/today-plan';
+import { describeWorkoutDay, listOpenReschedules } from '@/lib/trainee/schedule';
+import { useRescheduling } from '@/lib/trainee/use-rescheduling';
 import { type TodayData, useTodayData } from '@/lib/trainee/use-today-data';
 import { useTrainerLinks } from '@/lib/trainee/use-trainer-links';
 import {
@@ -16,7 +18,6 @@ import {
   describeLastCompletion,
   findLastCompletionByWorkoutId,
   greetingForHour,
-  shortWeekdayLabel,
   workoutLetter,
 } from '@/lib/trainee/workout-history';
 import { AppHeader } from '@/components/layout/app-header';
@@ -27,6 +28,8 @@ import { PushOptIn } from '@/components/layout/push-opt-in';
 import { CurrentTrainerCard } from '@/components/trainee/current-trainer-card';
 import { ProgramProgressCard } from '@/components/trainee/program-progress-card';
 import { TodayHero, TodayHeroError, TodayHeroSkeleton } from '@/components/trainee/today-hero';
+import { RescheduledWorkoutsCard } from '@/components/trainee/rescheduled-workouts-card';
+import { ReschedulingLayer } from '@/components/trainee/rescheduling-layer';
 import { TrainerInviteCard } from '@/components/trainee/trainer-invite-card';
 import { WeekStrip } from '@/components/trainee/week-strip';
 import { Pill, WorkoutListItem } from '@/components/trainee/workout-list-item';
@@ -56,6 +59,7 @@ export default function TodayPage() {
   const reloadWorkoutsAndProgram = useCallback(async () => {
     await Promise.all([reload(), loadCurrentProgram()]);
   }, [reload, loadCurrentProgram]);
+  const rescheduling = useRescheduling(reload);
   const trainerLinks = useTrainerLinks({ onLinkAccepted: () => void reloadWorkoutsAndProgram() });
 
   useEffect(() => {
@@ -96,6 +100,7 @@ export default function TodayPage() {
       <ConnectionStatus />
 
       <div className="space-y-3.5 p-4 pb-28">
+        <ReschedulingLayer rescheduling={rescheduling} />
         {isReady && isFirstAccess && (
           <TraineeFirstSteps
             username={user?.username ?? ''}
@@ -110,6 +115,7 @@ export default function TodayPage() {
             data={data}
             programWithDeadline={programWithDeadline}
             onOpenAchievement={openAchievementOfCurrentProgram}
+            rescheduling={rescheduling}
           />
         )}
         {!isReady && hasAnyFailed && <TodayHeroError onRetry={retryEverything} />}
@@ -174,26 +180,47 @@ function TodayContent({
   data,
   programWithDeadline,
   onOpenAchievement,
+  rescheduling,
 }: {
   data: TodayData;
   programWithDeadline: CurrentProgram | null;
   onOpenAchievement: () => void;
+  rescheduling: ReturnType<typeof useRescheduling>;
 }) {
-  const { assignedWorkouts, historyEntries, todayResponse, unreadNotesCount } = data;
+  const { assignedWorkouts, historyEntries, todayResponse, unreadNotesCount, reschedules } = data;
   const activeProgram = programWithDeadline?.status === 'ACTIVE' ? programWithDeadline : null;
   const programWorkoutIds = new Set(
     activeProgram?.program.workouts.map((workout) => workout.id) ?? [],
   );
-  const plan = resolveTodayPlan({
+  const planInput = {
     assignedWorkouts,
     historyEntries,
     todayResponse,
+    reschedules,
     priorityWorkoutIds: programWorkoutIds,
-  });
+  };
+  const plan = resolveTodayPlan(planInput);
+  const highlightedWorkoutId = 'workout' in plan ? plan.workout.id : null;
+  const alsoTodayWorkoutIds = new Set(
+    listPendingForToday(planInput)
+      .map((workout) => workout.id)
+      .filter((workoutId) => workoutId !== highlightedWorkoutId),
+  );
+  const openReschedules = listOpenReschedules(reschedules, historyEntries);
 
   return (
     <>
-      <TodayHero plan={plan} />
+      <TodayHero plan={plan} onReschedule={rescheduling.openSheet} />
+      <RescheduledWorkoutsCard
+        // o que está em destaque já diz de onde veio e tem a ação de remarcar
+        reschedules={openReschedules.filter(({ workoutId }) => workoutId !== highlightedWorkoutId)}
+        workouts={assignedWorkouts.filter((workout) => workout.active)}
+        isUndoing={rescheduling.isUndoing}
+        onChangeDay={(workout, { originalDayKey }) =>
+          rescheduling.openSheet({ id: workout.id, name: workout.name, originalDayKey })
+        }
+        onUndo={(workout, reschedule) => void rescheduling.undo(workout.name, reschedule)}
+      />
       {programWithDeadline && (
         <ProgramProgressCard
           currentProgram={programWithDeadline}
@@ -205,6 +232,9 @@ function TodayContent({
       <OtherWorkouts
         data={data}
         plan={plan}
+        highlightedWorkoutId={highlightedWorkoutId}
+        alsoTodayWorkoutIds={alsoTodayWorkoutIds}
+        openReschedules={openReschedules}
         activeProgram={activeProgram}
         programWorkoutIds={programWorkoutIds}
       />
@@ -232,11 +262,18 @@ function UnreadNotesLink({ unreadNotesCount }: { unreadNotesCount: number }) {
 function OtherWorkouts({
   data,
   plan,
+  highlightedWorkoutId,
+  alsoTodayWorkoutIds,
+  openReschedules,
   activeProgram,
   programWorkoutIds,
 }: {
   data: TodayData;
   plan: TodayPlan;
+  highlightedWorkoutId: string | null;
+  /** Também são de hoje: aparecem antes dos outros. */
+  alsoTodayWorkoutIds: Set<string>;
+  openReschedules: Reschedule[];
   activeProgram: CurrentProgram | null;
   programWorkoutIds: Set<string>;
 }) {
@@ -246,9 +283,10 @@ function OtherWorkouts({
     ...activeWorkouts.filter((workout) => programWorkoutIds.has(workout.id)),
     ...activeWorkouts.filter((workout) => !programWorkoutIds.has(workout.id)),
   ];
-  const highlightedWorkoutId = 'workout' in plan ? plan.workout.id : null;
-  const otherWorkouts = orderedWorkouts.filter((workout) => workout.id !== highlightedWorkoutId);
-  if (otherWorkouts.length === 0) return null;
+  const alsoTodayWorkouts = orderedWorkouts.filter(({ id }) => alsoTodayWorkoutIds.has(id));
+  const otherWorkouts = orderedWorkouts.filter(
+    ({ id }) => id !== highlightedWorkoutId && !alsoTodayWorkoutIds.has(id),
+  );
 
   const lastCompletionByWorkoutId = findLastCompletionByWorkoutId(data.historyEntries);
 
@@ -266,33 +304,48 @@ function OtherWorkouts({
       .join(', ');
   }
 
+  function renderWorkout(workout: Workout) {
+    const workoutDay = describeWorkoutDay(workout, openReschedules);
+    return (
+      <WorkoutListItem
+        key={workout.id}
+        href={`/treino/sessao/${workout.id}`}
+        letter={workoutLetter(orderedWorkouts.indexOf(workout))}
+        title={workout.name}
+        subtitle={describeWorkout(workout)}
+        badge={workoutDay && <Pill>{workoutDay}</Pill>}
+      />
+    );
+  }
+
   return (
-    <section>
-      <div className="flex items-center justify-between gap-3 px-1">
-        <h2 className="text-base font-extrabold text-ink">
-          {plan.state === 'rest' ? 'Quer treinar mesmo assim?' : 'Outros treinos'}
-        </h2>
-        <Link
-          href="/treino/meus"
-          className="inline-flex min-h-[44px] items-center text-[15px] font-bold text-brand-ink"
-        >
-          Ver todos
-        </Link>
-      </div>
-      <div className="space-y-2">
-        {otherWorkouts.slice(0, MAXIMUM_OTHER_WORKOUTS).map((workout) => (
-          <WorkoutListItem
-            key={workout.id}
-            href={`/treino/sessao/${workout.id}`}
-            letter={workoutLetter(orderedWorkouts.indexOf(workout))}
-            title={workout.name}
-            subtitle={describeWorkout(workout)}
-            badge={
-              workout.dayOfWeek !== null && <Pill>{shortWeekdayLabel(workout.dayOfWeek)}</Pill>
-            }
-          />
-        ))}
-      </div>
-    </section>
+    <>
+      {alsoTodayWorkouts.length > 0 && (
+        <section>
+          <h2 className="flex min-h-[44px] items-center px-1 text-base font-extrabold text-ink">
+            Também para hoje
+          </h2>
+          <div className="space-y-2">{alsoTodayWorkouts.map(renderWorkout)}</div>
+        </section>
+      )}
+      {otherWorkouts.length > 0 && (
+        <section>
+          <div className="flex items-center justify-between gap-3 px-1">
+            <h2 className="text-base font-extrabold text-ink">
+              {plan.state === 'rest' ? 'Quer treinar mesmo assim?' : 'Outros treinos'}
+            </h2>
+            <Link
+              href="/treino/meus"
+              className="inline-flex min-h-[44px] items-center text-[15px] font-bold text-brand-ink"
+            >
+              Ver todos
+            </Link>
+          </div>
+          <div className="space-y-2">
+            {otherWorkouts.slice(0, MAXIMUM_OTHER_WORKOUTS).map(renderWorkout)}
+          </div>
+        </section>
+      )}
+    </>
   );
 }

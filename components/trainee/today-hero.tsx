@@ -2,11 +2,18 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type { NextWorkout, PlannedWorkout, TodayPlan } from '@/lib/trainee/today-plan';
 import { describeOngoingProgress } from '@/lib/trainee/ongoing-workout';
+import { describeDay } from '@/lib/trainee/schedule';
 import { canStartWorkout } from '@/lib/workout/empty-workout-guard';
 import { NavIcon } from '@/components/ui/nav-icons';
 
 /** Destaque da tela Hoje: responde "o que eu faço agora?" com um único estado por vez. */
-export function TodayHero({ plan }: { plan: TodayPlan }) {
+export function TodayHero({
+  plan,
+  onReschedule,
+}: {
+  plan: TodayPlan;
+  onReschedule: (workout: PlannedWorkout) => void;
+}) {
   switch (plan.state) {
     case 'in_progress':
       return (
@@ -24,12 +31,14 @@ export function TodayHero({ plan }: { plan: TodayPlan }) {
     case 'ready':
       return (
         <ActionHero
-          label={plan.isSuggestion ? 'Sugestão para hoje' : 'Treino de hoje'}
+          label={describeReadyLabel(plan)}
           workout={plan.workout}
           summary={describeWorkoutSize(plan.workout.exerciseCount, plan.estimatedMinutes)}
           filledSegmentCount={0}
           actionLabel="Começar treino"
           blockedReason={canStartWorkout(plan.workout.exerciseCount ?? 1).reason}
+          // sugestão não tem dia marcado, então não há o que remarcar
+          onReschedule={plan.isSuggestion ? undefined : () => onReschedule(plan.workout)}
         />
       );
     case 'completed':
@@ -93,6 +102,7 @@ function ActionHero({
   filledSegmentCount,
   actionLabel,
   blockedReason = null,
+  onReschedule,
 }: {
   label: string;
   workout: PlannedWorkout;
@@ -101,6 +111,7 @@ function ActionHero({
   actionLabel: string;
   /** Quando existe, explica por que não dá para começar e tira o botão. */
   blockedReason?: string | null;
+  onReschedule?: () => void;
 }) {
   return (
     <section className="rounded-3xl bg-inverse p-5 text-on-inverse">
@@ -122,6 +133,15 @@ function ActionHero({
         >
           {actionLabel}
         </Link>
+      )}
+      {onReschedule && (
+        <button
+          type="button"
+          onClick={onReschedule}
+          className="-mb-2 mt-1 min-h-[48px] w-full text-[15px] font-bold text-on-inverse-muted"
+        >
+          Remarcar treino
+        </button>
       )}
     </section>
   );
@@ -223,6 +243,13 @@ function ExerciseSegments({
       ))}
     </div>
   );
+}
+
+function describeReadyLabel(plan: Extract<TodayPlan, { state: 'ready' }>): string {
+  if (plan.rescheduledFromDayKey) {
+    return `Treino de hoje, remarcado de ${describeDay(plan.rescheduledFromDayKey)}`;
+  }
+  return plan.isSuggestion ? 'Sugestão para hoje' : 'Treino de hoje';
 }
 
 /** "6 exercícios, cerca de 45 min" com o que houver de dado. */

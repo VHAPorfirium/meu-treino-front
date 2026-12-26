@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseStatus, HistoryEntry, TodayResponse, Workout } from '@/lib/types';
-import { findNextWorkout, resolveTodayPlan, type TodayPlanInput } from './today-plan';
+import { findNextWorkout, listPendingForToday, resolveTodayPlan, type TodayPlanInput } from './today-plan';
 
 const SATURDAY = new Date(2026, 11, 26, 18, 0);
 const SATURDAY_INDEX = 6;
@@ -95,6 +95,7 @@ describe('resolveTodayPlan', () => {
       workout: { id: 'sabado', name: 'Treino sabado', exerciseCount: 6 },
       estimatedMinutes: 30,
       isSuggestion: false,
+      rescheduledFromDayKey: null,
     });
   });
 
@@ -206,6 +207,92 @@ describe('resolveTodayPlan', () => {
     expect(resolve({ assignedWorkouts: [buildWorkout('a', null, { active: false })] })).toEqual({
       state: 'no_workouts',
     });
+  });
+});
+
+describe('com treino remarcado', () => {
+  const FRIDAY_INDEX = 5;
+  const fridayWorkout = buildWorkout('sexta', FRIDAY_INDEX);
+  const saturdayWorkout = buildWorkout('sabado', SATURDAY_INDEX);
+  const fromFridayToToday = {
+    id: 'remarcacao-1',
+    workoutId: 'sexta',
+    originalDayKey: '2026-12-25',
+    scheduledDayKey: '2026-12-26',
+  };
+  const fromTodayToMonday = {
+    id: 'remarcacao-2',
+    workoutId: 'sabado',
+    originalDayKey: '2026-12-26',
+    scheduledDayKey: '2026-12-28',
+  };
+
+  it('no dia novo, é o treino do dia e diz de onde veio', () => {
+    expect(
+      resolve({ assignedWorkouts: [fridayWorkout], reschedules: [fromFridayToToday] }),
+    ).toMatchObject({
+      state: 'ready',
+      workout: { id: 'sexta' },
+      isSuggestion: false,
+      rescheduledFromDayKey: '2026-12-25',
+    });
+  });
+
+  it('no dia original, não cobra: vira descanso e aponta o dia novo', () => {
+    expect(
+      resolve({ assignedWorkouts: [saturdayWorkout], reschedules: [fromTodayToMonday] }),
+    ).toEqual({ state: 'rest', nextWorkout: { name: 'Treino sabado', dayLabel: 'segunda' } });
+  });
+
+  it('dia de destino com outro treino: o remarcado em destaque e o outro também para hoje', () => {
+    const input = {
+      assignedWorkouts: [saturdayWorkout, fridayWorkout],
+      historyEntries: [],
+      todayResponse: null,
+      priorityWorkoutIds: new Set(['sabado']),
+      reschedules: [fromFridayToToday],
+      today: SATURDAY,
+    };
+    expect(resolveTodayPlan(input)).toMatchObject({ state: 'ready', workout: { id: 'sexta' } });
+    expect(listPendingForToday(input).map(({ id }) => id)).toEqual(['sexta', 'sabado']);
+  });
+
+  it('fez o remarcado: ainda falta o outro; com os dois feitos, o dia está concluído', () => {
+    const assignedWorkouts = [saturdayWorkout, fridayWorkout];
+    const reschedules = [fromFridayToToday];
+    const rescheduledSession = buildSession('sexta', true, ['DONE']);
+    expect(
+      resolve({ assignedWorkouts, reschedules, historyEntries: [rescheduledSession] }),
+    ).toMatchObject({ state: 'ready', workout: { id: 'sabado' }, rescheduledFromDayKey: null });
+    expect(
+      resolve({
+        assignedWorkouts,
+        reschedules,
+        historyEntries: [rescheduledSession, buildSession('sabado', true, ['DONE'])],
+      }).state,
+    ).toBe('completed');
+  });
+
+  it('remarcado em andamento continua sendo retomado como qualquer outro', () => {
+    expect(
+      resolve({
+        assignedWorkouts: [fridayWorkout],
+        reschedules: [fromFridayToToday],
+        historyEntries: [buildSession('sexta', false, ['DONE'])],
+      }),
+    ).toMatchObject({ state: 'in_progress', workout: { id: 'sexta' } });
+  });
+
+  it('se a próxima vez foi adiantada para hoje, a seguinte é a de depois', () => {
+    const fromNextMondayToToday = {
+      id: 'remarcacao-3',
+      workoutId: 'segunda',
+      originalDayKey: '2026-12-28',
+      scheduledDayKey: '2026-12-26',
+    };
+    expect(
+      findNextWorkout([buildWorkout('segunda', MONDAY_INDEX)], SATURDAY, [fromNextMondayToToday]),
+    ).toEqual({ name: 'Treino segunda', dayLabel: 'segunda, 04/01' });
   });
 });
 
