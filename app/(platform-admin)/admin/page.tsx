@@ -252,7 +252,7 @@ function PlatformAdminPageContent() {
                 type="button"
                 aria-pressed={autoRefresh}
                 onClick={() => setAutoRefresh((v) => !v)}
-                className={`rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
+                className={`rounded-xl border px-3 min-h-[40px] text-[13px] font-extrabold transition ${
                   autoRefresh
                     ? 'border-done bg-done-bg text-done-ink'
                     : 'border-line bg-card text-muted hover:text-ink'
@@ -264,7 +264,7 @@ function PlatformAdminPageContent() {
                 type="button"
                 disabled={refreshing}
                 onClick={handleManualRefresh}
-                className="rounded-xl bg-brand px-3.5 py-2 text-xs font-extrabold text-white shadow-brand transition active:scale-95 disabled:opacity-60"
+                className="rounded-xl bg-brand px-3.5 min-h-[40px] text-[13px] font-extrabold text-white shadow-brand transition active:scale-95 disabled:opacity-60"
               >
                 {refreshing ? 'Atualizando…' : 'Atualizar'}
               </button>

@@ -183,7 +183,7 @@ export function WorkoutEditor({
           <button
             onClick={toggleActive}
             disabled={busy}
-            className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${
+            className={`rounded-full px-3 min-h-[40px] text-[13px] font-extrabold ${
               detail.active ? 'bg-done-bg text-done-ink' : 'bg-chip text-muted'
             }`}
           >
@@ -246,7 +246,7 @@ export function WorkoutEditor({
                 type="button"
                 disabled={busy}
                 onClick={() => setConfirmDelete(false)}
-                className="rounded-lg border border-line px-3 py-1.5 text-xs font-extrabold text-muted"
+                className="rounded-lg border border-line px-3 min-h-[40px] text-[13px] font-extrabold text-muted"
               >
                 Cancelar
               </button>
@@ -254,7 +254,7 @@ export function WorkoutEditor({
                 type="button"
                 disabled={busy}
                 onClick={() => void confirmRemove()}
-                className="rounded-lg bg-brand px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-50"
+                className="rounded-lg bg-brand px-3.5 min-h-[40px] text-[13px] font-extrabold text-white disabled:opacity-50"
               >
                 {busy ? 'Excluindo…' : 'Sim, excluir'}
               </button>

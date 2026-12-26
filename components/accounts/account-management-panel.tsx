@@ -216,7 +216,7 @@ export function AccountManagementPanel({
               dismissOneTimePassword();
               setIsCreating((open) => !open);
             }}
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
+            className="rounded-xl bg-brand px-4 min-h-[40px] text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
           >
             {isCreating ? 'Fechar formulário' : 'Nova conta'}
           </button>
@@ -327,7 +327,7 @@ export function AccountManagementPanel({
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-extrabold text-muted hover:text-ink"
+                  className="rounded-xl border border-line bg-paper px-3 min-h-[40px] text-[13px] font-extrabold text-muted hover:text-ink"
                 >
                   Limpar
                 </button>
@@ -483,7 +483,7 @@ export function AccountManagementPanel({
                 dismissOneTimePassword();
                 setIsCreating((open) => !open);
               }}
-              className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
+              className="rounded-xl bg-brand px-4 min-h-[40px] text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
             >
               {isCreating ? 'Fechar formulário' : isAdmin ? 'Nova conta' : 'Novo aluno'}
             </button>
@@ -629,7 +629,7 @@ function AccountRow({
                 reportRowError(null);
                 setAction((prev) => (prev === 'edit' ? null : 'edit'));
               }}
-              className="rounded-xl border border-line bg-paper px-3 py-1.5 text-xs font-extrabold text-ink hover:border-brand"
+              className="rounded-xl border border-line bg-paper px-3 min-h-[40px] text-[13px] font-extrabold text-ink hover:border-brand"
             >
               Editar
             </button>
@@ -641,7 +641,7 @@ function AccountRow({
                 reportRowError(null);
                 setAction((prev) => (prev === 'reset' ? null : 'reset'));
               }}
-              className="rounded-xl border border-line bg-paper px-3 py-1.5 text-xs font-extrabold text-ink hover:border-brand"
+              className="rounded-xl border border-line bg-paper px-3 min-h-[40px] text-[13px] font-extrabold text-ink hover:border-brand"
             >
               Senha
             </button>
@@ -653,7 +653,7 @@ function AccountRow({
                 reportRowError(null);
                 setAction((prev) => (prev === 'toggle' ? null : 'toggle'));
               }}
-              className="rounded-xl border border-line bg-paper px-3 py-1.5 text-xs font-extrabold text-skip hover:border-skip"
+              className="rounded-xl border border-line bg-paper px-3 min-h-[40px] text-[13px] font-extrabold text-skip hover:border-skip"
             >
               Desativar
             </button>
@@ -665,7 +665,7 @@ function AccountRow({
                 reportRowError(null);
                 setAction((prev) => (prev === 'toggle' ? null : 'toggle'));
               }}
-              className="rounded-xl border border-done bg-done-bg px-3 py-1.5 text-xs font-extrabold text-done-ink"
+              className="rounded-xl border border-done bg-done-bg px-3 min-h-[40px] text-[13px] font-extrabold text-done-ink"
             >
               Reativar
             </button>
@@ -721,7 +721,7 @@ function AccountRow({
                   setRowError(null);
                   setAction(null);
                 }}
-                className="rounded-xl border border-line px-3 py-1.5 text-xs font-extrabold text-muted"
+                className="rounded-xl border border-line px-3 min-h-[40px] text-[13px] font-extrabold text-muted"
               >
                 Cancelar
               </button>
@@ -729,7 +729,7 @@ function AccountRow({
                 type="button"
                 disabled={busy}
                 onClick={() => void confirmToggle()}
-                className="rounded-xl bg-brand px-4 py-1.5 text-xs font-extrabold text-white disabled:opacity-60"
+                className="rounded-xl bg-brand px-4 min-h-[40px] text-[13px] font-extrabold text-white disabled:opacity-60"
               >
                 {busy ? 'Aguarde…' : account.active ? 'Sim, desativar' : 'Sim, reativar'}
               </button>

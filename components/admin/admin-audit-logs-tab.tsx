@@ -180,7 +180,7 @@ export function AdminAuditLogsTab({
             type="button"
             disabled={exporting}
             onClick={() => void handleExportCsv()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-inverse px-3.5 py-2 text-xs font-extrabold text-on-inverse transition hover:opacity-90 active:scale-95 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-inverse px-3.5 min-h-[40px] text-[13px] font-extrabold text-on-inverse transition hover:opacity-90 active:scale-95 disabled:opacity-60"
           >
             {exporting ? 'Exportando…' : 'Exportar CSV'}
           </button>
@@ -198,7 +198,7 @@ export function AdminAuditLogsTab({
               setEventFilter(e.target.value);
               setOffset(0);
             }}
-            className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold text-ink focus:border-brand focus:outline-none"
+            className="w-full rounded-xl border border-line bg-paper px-3 min-h-[40px] text-sm font-semibold text-ink focus:border-brand focus:outline-none"
           >
             <option value="">Todas as atividades</option>
             {ACCESS_EVENT_OPTIONS.map((opt) => (
@@ -234,14 +234,14 @@ export function AdminAuditLogsTab({
             <button
               type="button"
               onClick={applyTextFilters}
-              className="flex-1 rounded-xl bg-brand px-3 py-2.5 text-xs font-extrabold text-white shadow-brand"
+              className="flex-1 rounded-xl bg-brand px-3 min-h-[40px] text-[13px] font-extrabold text-white shadow-brand"
             >
               Filtrar
             </button>
             <button
               type="button"
               onClick={clearFilters}
-              className="rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-extrabold text-muted hover:text-ink"
+              className="rounded-xl border border-line bg-paper px-3 min-h-[40px] text-[13px] font-extrabold text-muted hover:text-ink"
             >
               Limpar
             </button>
@@ -380,7 +380,7 @@ export function AdminAuditLogsTab({
             type="button"
             disabled={offset === 0 || loading}
             onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_SIZE))}
-            className="rounded-xl border border-line bg-paper px-3.5 py-1.5 text-xs font-extrabold text-ink disabled:opacity-40"
+            className="rounded-xl border border-line bg-paper px-3.5 min-h-[40px] text-[13px] font-extrabold text-ink disabled:opacity-40"
           >
             Anterior
           </button>
@@ -392,7 +392,7 @@ export function AdminAuditLogsTab({
             type="button"
             disabled={offset + PAGE_SIZE >= total || loading}
             onClick={() => setOffset((prev) => prev + PAGE_SIZE)}
-            className="rounded-xl border border-line bg-paper px-3.5 py-1.5 text-xs font-extrabold text-ink disabled:opacity-40"
+            className="rounded-xl border border-line bg-paper px-3.5 min-h-[40px] text-[13px] font-extrabold text-ink disabled:opacity-40"
           >
             Próxima
           </button>

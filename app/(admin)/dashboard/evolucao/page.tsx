@@ -138,7 +138,7 @@ function EvolucaoContent() {
                     <select
                       value={exercise}
                       onChange={(e) => setExercise(e.target.value)}
-                      className="max-w-full truncate rounded-full bg-chip px-3 py-1.5 text-xs font-bold text-muted sm:max-w-[55%]"
+                      className="max-w-full truncate rounded-full bg-chip px-3 min-h-[40px] text-[13px] font-bold text-muted sm:max-w-[55%]"
                     >
                       {data.loadProgression.map((l) => (
                         <option key={l.exercise} value={l.exercise}>

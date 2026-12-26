@@ -238,14 +238,14 @@ function AlunosContent() {
                 }}
                 aria-label="Atualizar lista de alunos e convites"
                 title="Atualizar lista de alunos e convites"
-                className="rounded-xl border border-line bg-card px-3 py-2 text-sm font-extrabold text-ink transition active:scale-95"
+                className="rounded-xl border border-line bg-card px-3 min-h-[40px] text-sm font-extrabold text-ink transition active:scale-95"
               >
                 <NavIcon name="refresh" />
               </button>
               <button
                 type="button"
                 onClick={() => togglePanel('broadcast')}
-                className={`rounded-xl px-3.5 py-2 text-xs font-extrabold sm:text-sm ${
+                className={`rounded-xl px-3.5 min-h-[40px] text-[13px] font-extrabold ${
                   activePanel === 'broadcast'
                     ? 'bg-inverse text-on-inverse'
                     : 'border border-line bg-card text-ink'
@@ -256,7 +256,7 @@ function AlunosContent() {
               <button
                 type="button"
                 onClick={() => togglePanel('import')}
-                className={`rounded-xl px-3.5 py-2 text-xs font-extrabold sm:text-sm ${
+                className={`rounded-xl px-3.5 min-h-[40px] text-[13px] font-extrabold ${
                   activePanel === 'import'
                     ? 'bg-inverse text-on-inverse'
                     : 'border border-line bg-card text-ink'
@@ -268,14 +268,14 @@ function AlunosContent() {
                 type="button"
                 disabled={exportingCsv}
                 onClick={() => void handleExportCsv()}
-                className="rounded-xl border border-line bg-card px-3.5 py-2 text-xs font-extrabold text-ink disabled:opacity-60 sm:text-sm"
+                className="rounded-xl border border-line bg-card px-3.5 min-h-[40px] text-[13px] font-extrabold text-ink disabled:opacity-60"
               >
                 {exportingCsv ? 'Exportando…' : 'Exportar CSV'}
               </button>
               <button
                 type="button"
                 onClick={() => togglePanel('link')}
-                className={`rounded-xl px-3.5 py-2 text-xs font-extrabold sm:text-sm ${
+                className={`rounded-xl px-3.5 min-h-[40px] text-[13px] font-extrabold ${
                   activePanel === 'link' ? 'bg-inverse text-on-inverse' : 'bg-chip text-ink'
                 }`}
               >
@@ -284,7 +284,7 @@ function AlunosContent() {
               <button
                 type="button"
                 onClick={() => togglePanel('create')}
-                className="rounded-xl bg-brand px-4 py-2 text-xs font-extrabold text-white shadow-brand sm:text-sm"
+                className="rounded-xl bg-brand px-4 min-h-[40px] text-[13px] font-extrabold text-white shadow-brand"
               >
                 {activePanel === 'create' ? 'Fechar' : 'Novo aluno'}
               </button>
@@ -415,7 +415,7 @@ function AlunosContent() {
                     type="button"
                     disabled={cancelingLinkId === link.id}
                     onClick={() => void cancelPendingInvite(link)}
-                    className="rounded-xl border border-line bg-card px-3 py-1.5 text-xs font-extrabold text-skip hover:border-skip disabled:opacity-50"
+                    className="rounded-xl border border-line bg-card px-3 min-h-[40px] text-[13px] font-extrabold text-skip hover:border-skip disabled:opacity-50"
                   >
                     {cancelingLinkId === link.id ? 'Cancelando…' : 'Cancelar convite'}
                   </button>

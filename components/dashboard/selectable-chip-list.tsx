@@ -67,7 +67,7 @@ export function SelectableChipList({
               onClick={() => onToggle(option.id)}
               aria-pressed={isSelected}
               title={option.hint}
-              className={`max-w-full inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-left text-[13px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`max-w-full inline-flex items-center gap-1 min-h-[40px] rounded-full px-3.5 py-2 text-left text-[13px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                 isSelected ? 'bg-brand text-white shadow-brand' : 'bg-chip text-muted'
               }`}
             >

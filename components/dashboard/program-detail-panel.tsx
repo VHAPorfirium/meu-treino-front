@@ -245,7 +245,7 @@ export function ProgramDetailPanel({
             type="button"
             disabled={isBusy || !applyGuard.allowed}
             onClick={addSelectedTrainees}
-            className="rounded-xl bg-brand px-4 py-2 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-xl bg-brand px-4 min-h-[40px] text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             Colocar {traineeIdsToAdd.size} aluno{traineeIdsToAdd.size > 1 ? 's' : ''} no programa
           </button>
@@ -275,7 +275,7 @@ export function ProgramDetailPanel({
               type="button"
               disabled={isBusy}
               onClick={() => setConfirmDelete(false)}
-              className="rounded-xl border border-line px-3 py-1.5 text-xs font-extrabold text-muted"
+              className="rounded-xl border border-line px-3 min-h-[40px] text-[13px] font-extrabold text-muted"
             >
               Cancelar
             </button>
@@ -283,7 +283,7 @@ export function ProgramDetailPanel({
               type="button"
               disabled={isBusy}
               onClick={() => void confirmDeleteProgram()}
-              className="rounded-xl bg-brand px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-60"
+              className="rounded-xl bg-brand px-3.5 min-h-[40px] text-[13px] font-extrabold text-white disabled:opacity-60"
             >
               {isBusy ? 'Excluindo…' : 'Sim, excluir'}
             </button>
@@ -377,7 +377,7 @@ function ParticipantRow({
               type="button"
               disabled={disabled}
               onClick={onCancelArchive}
-              className="rounded-lg border border-line px-2.5 py-1 text-xs font-extrabold text-muted"
+              className="rounded-lg border border-line px-2.5 min-h-[40px] text-[13px] font-extrabold text-muted"
             >
               Cancelar
             </button>
@@ -385,7 +385,7 @@ function ParticipantRow({
               type="button"
               disabled={disabled}
               onClick={onConfirmArchive}
-              className="rounded-lg bg-brand px-3 py-1 text-xs font-extrabold text-white disabled:opacity-60"
+              className="rounded-lg bg-brand px-3 min-h-[40px] text-[13px] font-extrabold text-white disabled:opacity-60"
             >
               Confirmar
             </button>

@@ -175,7 +175,7 @@ export default function AdminHistoricoPage() {
                 ? `Exporta as ${filteredEntries.length} sessões filtradas já carregadas na tela`
                 : 'Exportar sessões filtradas em CSV'
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-chip px-4 py-2.5 text-sm font-extrabold text-ink disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-chip px-4 min-h-[40px] text-sm font-extrabold text-ink disabled:opacity-50"
           >
             <NavIcon name="download" />
             {hasMore ? `Exportar ${filteredEntries.length} carregadas` : 'Exportar CSV'}
@@ -390,7 +390,7 @@ export default function AdminHistoricoPage() {
                   type="button"
                   onClick={() => void loadMore()}
                   disabled={loadingMore}
-                  className="rounded-xl bg-chip px-5 py-2.5 text-sm font-extrabold text-ink transition active:scale-95 disabled:opacity-50"
+                  className="rounded-xl bg-chip px-5 min-h-[40px] text-sm font-extrabold text-ink transition active:scale-95 disabled:opacity-50"
                 >
                   {loadingMore
                     ? 'Carregando…'

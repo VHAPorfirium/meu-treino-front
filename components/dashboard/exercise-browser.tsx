@@ -234,7 +234,7 @@ export function ExerciseBrowser({
             setEquipment(e.target.value);
             setPage(1);
           }}
-          className="max-w-full rounded-full border border-line2 bg-card px-3 py-1.5 text-xs font-bold text-ink"
+          className="max-w-full rounded-full border border-line2 bg-card px-3 min-h-[40px] text-[13px] font-bold text-ink"
           aria-label="Filtrar por equipamento"
         >
           <option value="">Todos os equipamentos</option>
@@ -253,7 +253,7 @@ export function ExerciseBrowser({
               setPageSize(Number(e.target.value));
               setPage(1);
             }}
-            className="max-w-full rounded-full border border-line2 bg-card px-3 py-1.5 text-xs font-bold text-ink"
+            className="max-w-full rounded-full border border-line2 bg-card px-3 min-h-[40px] text-[13px] font-bold text-ink"
             aria-label="Exercícios por página"
           >
             {PAGE_SIZES.map((n) => (
@@ -267,7 +267,7 @@ export function ExerciseBrowser({
         {temFiltro && (
           <button
             onClick={clearFilters}
-            className="rounded-full bg-chip px-3 py-1.5 text-xs font-bold text-muted"
+            className="rounded-full bg-chip px-3 min-h-[40px] text-[13px] font-bold text-muted"
           >
             Limpar filtros
           </button>

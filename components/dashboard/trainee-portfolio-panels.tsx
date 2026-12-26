@@ -159,7 +159,7 @@ export function ImportTraineesCsvPanel({
         <button
           type="button"
           onClick={downloadTemplate}
-          className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-extrabold text-ink hover:border-brand"
+          className="rounded-xl border border-line bg-paper px-3 min-h-[40px] text-[13px] font-extrabold text-ink hover:border-brand"
         >
           Baixar modelo CSV
         </button>
@@ -207,28 +207,28 @@ export function ImportTraineesCsvPanel({
                 <button
                   type="button"
                   onClick={() => setRevealImportedPasswords((v) => !v)}
-                  className="rounded-xl border border-line bg-card px-3 py-1.5 text-xs font-extrabold text-ink"
+                  className="rounded-xl border border-line bg-card px-3 min-h-[40px] text-[13px] font-extrabold text-ink"
                 >
                   {revealImportedPasswords ? 'Ocultar senhas' : 'Mostrar senhas'}
                 </button>
                 <button
                   type="button"
                   onClick={() => void copyGeneratedCredentials()}
-                  className="rounded-xl bg-chip px-3 py-1.5 text-xs font-extrabold text-ink"
+                  className="rounded-xl bg-chip px-3 min-h-[40px] text-[13px] font-extrabold text-ink"
                 >
                   {copiedCreds ? 'Acessos copiados' : 'Copiar acessos'}
                 </button>
                 <button
                   type="button"
                   onClick={downloadGeneratedCredentials}
-                  className="rounded-xl bg-inverse px-3 py-1.5 text-xs font-extrabold text-on-inverse"
+                  className="rounded-xl bg-inverse px-3 min-h-[40px] text-[13px] font-extrabold text-on-inverse"
                 >
                   Baixar senhas (CSV)
                 </button>
                 <button
                   type="button"
                   onClick={clearImportedCredentials}
-                  className="rounded-xl border border-done/40 bg-done-bg px-3 py-1.5 text-xs font-extrabold text-done-ink"
+                  className="rounded-xl border border-done/40 bg-done-bg px-3 min-h-[40px] text-[13px] font-extrabold text-done-ink"
                 >
                   Já copiei, ocultar
                 </button>
@@ -269,14 +269,14 @@ export function ImportTraineesCsvPanel({
             setResult(null);
             onCancel();
           }}
-          className="rounded-xl border border-line px-4 py-2.5 text-sm font-extrabold text-muted"
+          className="rounded-xl border border-line px-4 min-h-[40px] text-sm font-extrabold text-muted"
         >
           Fechar
         </button>
         <button
           type="submit"
           disabled={isImporting}
-          className="rounded-xl bg-brand px-5 py-2.5 text-sm font-extrabold text-white shadow-brand disabled:opacity-60"
+          className="rounded-xl bg-brand px-5 min-h-[40px] text-sm font-extrabold text-white shadow-brand disabled:opacity-60"
         >
           {isImporting ? 'Importando…' : 'Importar alunos'}
         </button>
@@ -375,7 +375,7 @@ export function BroadcastNotePanel({
             <button
               type="button"
               onClick={() => update({ sendToAll: true })}
-              className={`rounded-xl px-3.5 py-2 text-xs font-extrabold ${
+              className={`rounded-xl px-3.5 min-h-[40px] text-[13px] font-extrabold ${
                 sendToAll ? 'bg-inverse text-on-inverse' : 'bg-chip text-muted'
               }`}
             >
@@ -384,7 +384,7 @@ export function BroadcastNotePanel({
             <button
               type="button"
               onClick={() => update({ sendToAll: false })}
-              className={`rounded-xl px-3.5 py-2 text-xs font-extrabold ${
+              className={`rounded-xl px-3.5 min-h-[40px] text-[13px] font-extrabold ${
                 !sendToAll ? 'bg-inverse text-on-inverse' : 'bg-chip text-muted'
               }`}
             >
@@ -444,14 +444,14 @@ export function BroadcastNotePanel({
             discard();
             onCancel();
           }}
-          className="rounded-xl border border-line px-4 py-2.5 text-sm font-extrabold text-muted"
+          className="rounded-xl border border-line px-4 min-h-[40px] text-sm font-extrabold text-muted"
         >
           Cancelar
         </button>
         <button
           type="submit"
           disabled={isSending || trainees.length === 0}
-          className="rounded-xl bg-brand px-5 py-2.5 text-sm font-extrabold text-white shadow-brand disabled:opacity-60"
+          className="rounded-xl bg-brand px-5 min-h-[40px] text-sm font-extrabold text-white shadow-brand disabled:opacity-60"
         >
           {isSending
             ? 'Enviando…'

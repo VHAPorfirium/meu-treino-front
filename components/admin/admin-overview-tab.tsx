@@ -67,7 +67,7 @@ export function AdminOverviewTab({
             <button
               type="button"
               onClick={onOpenAccounts}
-              className="rounded-xl bg-chip px-3 py-1.5 text-xs font-extrabold text-ink transition hover:bg-chip/80"
+              className="rounded-xl bg-chip px-3 min-h-[40px] text-[13px] font-extrabold text-ink transition hover:bg-chip/80"
             >
               Gerenciar contas
             </button>
@@ -363,7 +363,7 @@ export function AdminOverviewTab({
           <button
             type="button"
             onClick={onOpenTechnicalHealth}
-            className="shrink-0 text-xs font-extrabold text-brand-ink hover:underline"
+            className="min-h-[44px] shrink-0 text-[13px] font-extrabold text-brand-ink hover:underline"
           >
             Ver saúde técnica
           </button>

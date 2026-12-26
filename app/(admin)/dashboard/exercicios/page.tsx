@@ -57,7 +57,7 @@ export default function ExerciciosPage() {
               type="button"
               onClick={() => setFilterMode((current) => (current === 'own' ? 'all' : 'own'))}
               aria-pressed={isShowingOnlyOwn}
-              className={`rounded-xl px-3.5 py-2.5 text-sm font-extrabold ${
+              className={`rounded-xl px-3.5 min-h-[40px] text-sm font-extrabold ${
                 isShowingOnlyOwn ? 'bg-inverse text-on-inverse' : 'bg-chip text-ink'
               }`}
             >
@@ -69,7 +69,7 @@ export default function ExerciciosPage() {
                 setFilterMode((current) => (current === 'favorites' ? 'all' : 'favorites'))
               }
               aria-pressed={isShowingOnlyFavorites}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-extrabold ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 min-h-[40px] text-sm font-extrabold ${
                 isShowingOnlyFavorites ? 'bg-gold-bg text-gold' : 'bg-chip text-ink'
               }`}
             >
@@ -79,7 +79,7 @@ export default function ExerciciosPage() {
             <button
               type="button"
               onClick={() => setIsCreatingExercise((open) => !open)}
-              className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand"
+              className="rounded-xl bg-brand px-4 min-h-[40px] text-sm font-extrabold text-white shadow-brand"
             >
               {isCreatingExercise ? 'Fechar' : 'Novo exercício'}
             </button>

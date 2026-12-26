@@ -75,7 +75,7 @@ export function GifModal({
           </div>
           <button
             onClick={onClose}
-            className="shrink-0 rounded-full bg-chip px-3 py-1.5 text-xs font-bold text-muted"
+            className="shrink-0 rounded-full bg-chip px-3 min-h-[40px] text-[13px] font-bold text-muted"
           >
             Fechar
           </button>

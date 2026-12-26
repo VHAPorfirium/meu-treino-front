@@ -138,13 +138,13 @@ export default function DashboardHome() {
             <>
               <Link
                 href="/dashboard/alunos"
-                className="rounded-xl bg-chip px-4 py-2.5 text-sm font-extrabold text-ink"
+                className="inline-flex items-center rounded-xl bg-chip px-4 min-h-[40px] text-sm font-extrabold text-ink"
               >
                 Enviar recado
               </Link>
               <Link
                 href={newWorkoutHref()}
-                className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand"
+                className="inline-flex items-center rounded-xl bg-brand px-4 min-h-[40px] text-sm font-extrabold text-white shadow-brand"
               >
                 Novo treino
               </Link>
@@ -235,7 +235,7 @@ export default function DashboardHome() {
                     </div>
                     <Link
                       href="/dashboard/alunos"
-                      className="text-xs font-extrabold text-brand-ink hover:underline"
+                      className="inline-flex min-h-[44px] items-center text-[13px] font-extrabold text-brand-ink hover:underline"
                     >
                       Ver alunos
                     </Link>
@@ -274,7 +274,7 @@ export default function DashboardHome() {
                               </div>
                               <Link
                                 href={traineeProfileHref(item.userId, 'notes')}
-                                className="shrink-0 rounded-full bg-brand/10 px-3 py-1 text-xs font-extrabold text-brand-ink transition hover:bg-brand/15"
+                                className="inline-flex items-center shrink-0 rounded-full bg-brand/10 px-3 min-h-[40px] text-[13px] font-extrabold text-brand-ink transition hover:bg-brand/15"
                               >
                                 Enviar recado
                               </Link>
@@ -314,7 +314,7 @@ export default function DashboardHome() {
                           </div>
                           <Link
                             href={traineeProfileHref(item.userId, 'workouts')}
-                            className="shrink-0 rounded-full bg-chip px-3 py-1 text-xs font-extrabold text-muted hover:text-ink"
+                            className="inline-flex items-center shrink-0 rounded-full bg-chip px-3 min-h-[40px] text-[13px] font-extrabold text-muted hover:text-ink"
                           >
                             Revisar
                           </Link>
@@ -410,7 +410,7 @@ export default function DashboardHome() {
                   type="button"
                   disabled={switchingToTrainee}
                   onClick={() => void handleOpenPersonalWorkout()}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-inverse px-4 py-2 text-xs font-extrabold text-on-inverse transition active:scale-95 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-inverse px-4 min-h-[40px] text-[13px] font-extrabold text-on-inverse transition active:scale-95 disabled:opacity-50"
                 >
                   <NavIcon name="switch" className="h-3.5 w-3.5" />
                   <span>{switchingToTrainee ? 'Abrindo…' : 'Abrir meu treino (Modo Aluno)'}</span>

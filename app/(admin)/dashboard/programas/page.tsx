@@ -108,7 +108,7 @@ function ProgramasContent() {
         actions={
           <button
             onClick={() => setIsCreatingProgram((isOpen) => !isOpen)}
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand"
+            className="rounded-xl bg-brand px-4 min-h-[40px] text-sm font-extrabold text-white shadow-brand"
           >
             Novo programa
           </button>

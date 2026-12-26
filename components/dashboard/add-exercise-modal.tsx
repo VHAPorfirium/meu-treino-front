@@ -124,7 +124,7 @@ export function AddExerciseModal({
           <h2 className="font-display text-[22px] font-extrabold">Escolher exercícios</h2>
           <button
             onClick={onClose}
-            className="rounded-full bg-chip px-3 py-1.5 text-xs font-bold text-muted"
+            className="rounded-full bg-chip px-3 min-h-[40px] text-[13px] font-bold text-muted"
           >
             Fechar
           </button>
@@ -143,7 +143,7 @@ export function AddExerciseModal({
                   key={exercise.id}
                   onClick={() => onToggle(exercise)}
                   title="Remover da seleção"
-                  className="flex max-w-full items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-xs font-bold text-ink"
+                  className="flex max-w-full items-center gap-1 rounded-full bg-chip px-2.5 min-h-[40px] text-[13px] font-bold text-ink"
                 >
                   <span className="truncate">{nomeExercicio(exercise)}</span>
                   <NavIcon name="close" className="h-3 w-3 shrink-0 text-muted" />
@@ -163,7 +163,7 @@ export function AddExerciseModal({
             <button
               onClick={confirmar}
               disabled={busy || escolhidos.length === 0}
-              className="ml-auto rounded-xl bg-brand px-5 py-2.5 text-sm font-extrabold text-white shadow-brand disabled:opacity-50"
+              className="ml-auto rounded-xl bg-brand px-5 min-h-[40px] text-sm font-extrabold text-white shadow-brand disabled:opacity-50"
             >
               {busy ? 'Adicionando…' : 'Adicionar ao treino'}
             </button>

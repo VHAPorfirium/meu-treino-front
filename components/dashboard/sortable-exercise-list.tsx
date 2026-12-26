@@ -204,7 +204,7 @@ function Row({
                   setConfirmRemove(false);
                   setEditing(true);
                 }}
-                className="rounded-lg bg-chip px-2.5 py-1 text-xs font-bold text-ink"
+                className="rounded-lg bg-chip px-2.5 min-h-[40px] text-[13px] font-bold text-ink"
               >
                 Editar
               </button>
@@ -213,7 +213,7 @@ function Row({
                 onClick={() => setConfirmRemove((v) => !v)}
                 disabled={busy}
                 aria-label="Remover exercício"
-                className="rounded-lg bg-chip px-2.5 py-1 text-xs font-bold text-brand-ink disabled:opacity-50"
+                className="rounded-lg bg-chip px-2.5 min-h-[40px] text-[13px] font-bold text-brand-ink disabled:opacity-50"
               >
                 <NavIcon name="close" />
               </button>
@@ -232,7 +232,7 @@ function Row({
               type="button"
               disabled={busy}
               onClick={() => setConfirmRemove(false)}
-              className="rounded-lg border border-line px-2.5 py-1 text-xs font-extrabold text-muted"
+              className="rounded-lg border border-line px-2.5 min-h-[40px] text-[13px] font-extrabold text-muted"
             >
               Cancelar
             </button>
@@ -240,7 +240,7 @@ function Row({
               type="button"
               disabled={busy}
               onClick={() => void executeRemove()}
-              className="rounded-lg bg-brand px-3 py-1 text-xs font-extrabold text-white disabled:opacity-50"
+              className="rounded-lg bg-brand px-3 min-h-[40px] text-[13px] font-extrabold text-white disabled:opacity-50"
             >
               {busy ? '…' : 'Remover'}
             </button>
@@ -277,7 +277,7 @@ function Row({
               <button
                 type="button"
                 onClick={cancelEdit}
-                className="rounded-lg border-2 border-ink px-3 py-1.5 text-xs font-extrabold"
+                className="rounded-lg border-2 border-ink px-3 min-h-[40px] text-[13px] font-extrabold"
               >
                 Cancelar
               </button>
@@ -285,7 +285,7 @@ function Row({
                 type="button"
                 onClick={save}
                 disabled={busy}
-                className="rounded-lg bg-brand px-3 py-1.5 text-xs font-extrabold text-white disabled:opacity-50"
+                className="rounded-lg bg-brand px-3 min-h-[40px] text-[13px] font-extrabold text-white disabled:opacity-50"
               >
                 {busy ? '…' : 'Salvar'}
               </button>
