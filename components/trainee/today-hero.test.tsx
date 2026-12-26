@@ -9,7 +9,13 @@ const SESSION_LINK = 'href="/treino/sessao/treino-a"';
 const EMOJI_PATTERN = new RegExp('\\p{Extended_Pictographic}', 'u');
 
 const PLANS: Record<TodayPlan['state'], TodayPlan> = {
-  ready: { state: 'ready', workout, estimatedMinutes: 45, isSuggestion: false },
+  ready: {
+    state: 'ready',
+    workout,
+    estimatedMinutes: 45,
+    isSuggestion: false,
+    rescheduledFromDayKey: null,
+  },
   in_progress: { state: 'in_progress', workout, markedExerciseCount: 2 },
   completed: {
     state: 'completed',
@@ -22,7 +28,8 @@ const PLANS: Record<TodayPlan['state'], TodayPlan> = {
   no_workouts: { state: 'no_workouts' },
 };
 
-const render = (plan: TodayPlan) => renderToStaticMarkup(<TodayHero plan={plan} />);
+const render = (plan: TodayPlan) =>
+  renderToStaticMarkup(<TodayHero plan={plan} onReschedule={() => {}} />);
 
 describe('TodayHero', () => {
   it('ainda não começado: nome, resumo e botão de começar', () => {
@@ -35,10 +42,35 @@ describe('TodayHero', () => {
   });
 
   it('sem tempo estimado, mostra só o que sabe', () => {
-    const markup = render({ state: 'ready', workout, estimatedMinutes: null, isSuggestion: true });
+    const markup = render({
+      state: 'ready',
+      workout,
+      estimatedMinutes: null,
+      isSuggestion: true,
+      rescheduledFromDayKey: null,
+    });
     expect(markup).toContain('Sugestão para hoje');
     expect(markup).toContain('6 exercícios');
     expect(markup).not.toContain('cerca de');
+  });
+
+  it('remarcado para hoje: mesmo destaque, dizendo de que dia veio', () => {
+    const markup = render({
+      state: 'ready',
+      workout,
+      estimatedMinutes: 45,
+      isSuggestion: false,
+      rescheduledFromDayKey: '2026-12-22',
+    });
+    expect(markup).toContain('Treino de hoje, remarcado de terça, 22/12');
+    expect(markup).toContain('Começar treino');
+  });
+
+  it('só oferece remarcar treino com dia marcado que ainda não começou', () => {
+    expect(render(PLANS.ready)).toContain('Remarcar treino');
+    expect(render({ ...PLANS.ready, isSuggestion: true } as TodayPlan)).not.toContain('Remarcar');
+    expect(render(PLANS.in_progress)).not.toContain('Remarcar');
+    expect(render(PLANS.completed)).not.toContain('Remarcar');
   });
 
   it('treino sem exercícios: explica o motivo em vez de oferecer o botão', () => {
@@ -47,6 +79,7 @@ describe('TodayHero', () => {
       workout: { ...workout, exerciseCount: 0 },
       estimatedMinutes: null,
       isSuggestion: false,
+      rescheduledFromDayKey: null,
     });
     expect(markup).toContain('ainda não tem exercícios');
     expect(markup).not.toContain('Começar treino');

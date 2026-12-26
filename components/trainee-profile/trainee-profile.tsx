@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import type { AttentionItem, TrainerTraineeLink, UserSummary } from '@/lib/types';
-import { notesApi, programsApi, workoutLogsApi, workoutsApi } from '@/lib/api/endpoints';
+import {
+  notesApi,
+  programsApi,
+  reschedulesApi,
+  workoutLogsApi,
+  workoutsApi,
+} from '@/lib/api/endpoints';
 import { describeTraineeCondition } from '@/lib/dashboard/trainee-condition';
 import { useFormDraft } from '@/lib/forms/use-form-draft';
 import { type AsyncResource, useAsyncData } from '@/lib/hooks/use-async-data';
@@ -62,6 +68,9 @@ export function TraineeProfile({
   const workouts = useAsyncData(useCallback(() => listWorkoutsOfTrainee(trainee.id), [trainee.id]));
   const currentProgram = useAsyncData(
     useCallback(() => programsApi.currentOfUser(trainee.id), [trainee.id]),
+  );
+  const reschedules = useAsyncData(
+    useCallback(() => reschedulesApi.ofTrainee(trainee.id), [trainee.id]),
   );
   const sessions = useAsyncData(useCallback(() => loadRecentSessions(trainee.id), [trainee.id]));
   const notes = useAsyncData(useCallback(() => notesApi.forUser(trainee.id), [trainee.id]));
@@ -150,6 +159,7 @@ export function TraineeProfile({
         trainee={trainee}
         workouts={workouts}
         currentProgram={currentProgram.data}
+        reschedules={reschedules}
       />
       <NotesSection
         id={sectionId('notes')}

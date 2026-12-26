@@ -31,6 +31,8 @@ import { useCurrentProgram } from '@/lib/programs/use-current-program';
 import { ResumeSessionCard } from '@/components/workout/resume-session-card';
 import { WorkoutSessionHeader } from '@/components/workout/workout-session-header';
 import { WorkoutStepBar } from '@/components/workout/workout-step-bar';
+import { ReschedulingLayer } from '@/components/trainee/rescheduling-layer';
+import { useRescheduling } from '@/lib/trainee/use-rescheduling';
 import { StartWorkoutAction } from '@/components/workout/start-workout-action';
 import { nomeExercicio } from '@/lib/exercicios/modo';
 import { summarizeWorkoutProgress } from '@/lib/workout/set-progress';
@@ -86,6 +88,7 @@ export default function WorkoutSessionPage() {
   // os cards leem a carga sugerida só ao montar: espera a resposta (ou a falha)
   const [isLastPerformanceLoaded, setIsLastPerformanceLoaded] = useState(false);
   const { celebration, loadCurrentProgram, closeCelebration } = useCurrentProgram();
+  const rescheduling = useRescheduling();
   const openingLogRef = useRef<Promise<WorkoutLog> | null>(null);
   const loadSeqRef = useRef(0);
 
@@ -477,6 +480,17 @@ export default function WorkoutSessionPage() {
             isStarting={busy}
             onStart={start}
           />
+        )}
+        <ReschedulingLayer rescheduling={rescheduling} />
+        {/* sem dia fixo não há o que remarcar; começado, não remarca mais */}
+        {workout && workout.dayOfWeek !== null && data?.status === 'nao_iniciado' && (
+          <button
+            type="button"
+            onClick={() => rescheduling.openSheet({ id: workout.id, name: workout.name })}
+            className="min-h-[48px] w-full text-[15px] font-bold text-muted"
+          >
+            Remarcar treino
+          </button>
         )}
 
         {/* espera o rascunho: o card lê o que foi digitado só ao montar (E13) */}

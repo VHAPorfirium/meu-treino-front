@@ -6,6 +6,7 @@ import type { HistoryEntry, UserSummary } from '@/lib/types';
 import { usersApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
 import { ProgramTypeIcon } from '@/components/programs/program-type-icon';
+import { describeDay } from '@/lib/trainee/schedule';
 import { buildHistoryCsv, downloadTextFile } from '@/lib/dashboard/history-csv';
 import { formatWorkoutDisplayName } from '@/lib/trainee/weekly-goal';
 import { PageHead } from '@/components/dashboard/page-head';
@@ -267,6 +268,7 @@ export default function AdminHistoricoPage() {
                           <p className="mt-0.5 text-xs font-bold text-muted2">
                             {formatDateTime(historyEntry.date)}
                           </p>
+                          <RescheduledFrom historyEntry={historyEntry} />
                         </div>
                         <span
                           className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-extrabold ${
@@ -345,7 +347,10 @@ export default function AdminHistoricoPage() {
                     const workoutProgram = historyEntry.workout.program;
                     return (
                       <tr key={historyEntry.id} className="border-t border-line font-bold">
-                        <td className="whitespace-nowrap px-4 py-3">{formatDateTime(historyEntry.date)}</td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          {formatDateTime(historyEntry.date)}
+                          <RescheduledFrom historyEntry={historyEntry} />
+                        </td>
                         <td className="px-4 py-3">
                           <Link
                             href={traineeProfileHref(historyEntry.user.id)}
@@ -404,5 +409,15 @@ export default function AdminHistoricoPage() {
         )}
       </div>
     </>
+  );
+}
+
+/** A data ao lado é a real; aqui, de que dia da rotina o aluno trouxe o treino. */
+function RescheduledFrom({ historyEntry }: { historyEntry: HistoryEntry }) {
+  if (!historyEntry.rescheduledFromDayKey) return null;
+  return (
+    <p className="text-xs font-bold text-muted2">
+      Remarcado de {describeDay(historyEntry.rescheduledFromDayKey)}
+    </p>
   );
 }
