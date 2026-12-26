@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import type { Assignee, Workout } from '@/lib/types';
 import { workoutsApi } from '@/lib/api/endpoints';
-import { ApiError } from '@/lib/api/client';
 import { describeExerciseCount, shortWeekdayLabel } from '@/lib/trainee/workout-history';
 import { describeRecipients } from '@/lib/workout/recipient-changes';
+import { useFormDraft } from '@/lib/forms/use-form-draft';
+import { useFormErrors } from '@/lib/forms/use-form-errors';
+import { FormError, TextField } from '@/components/ui/form-field';
 import { EmptyState } from '@/components/ui/screen-states';
 import { FilterChip } from './filter-chip';
 
@@ -171,69 +173,71 @@ function WorkoutsToCopy({
 }
 
 function BlankWorkoutForm({ onCreated }: { onCreated: (workout: Workout) => Promise<void> }) {
-  const [workoutName, setWorkoutName] = useState('');
-  const [dayOfWeek, setDayOfWeek] = useState<number | null>(null);
+  const { values, update, discard } = useFormDraft<{ name: string; dayOfWeek: number | null }>(
+    'novo-treino',
+    () => ({ name: '', dayOfWeek: null }),
+  );
+  const { formRef, fieldErrors, generalError, clearField, showFieldErrors, showRequestError } =
+    useFormErrors<'name'>();
   const [isCreating, setIsCreating] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  async function create() {
-    if (!workoutName.trim() || isCreating) return;
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = values.name.trim();
+    const hasErrors = showFieldErrors({ name: name ? undefined : 'Dê um nome ao treino.' });
+    if (isCreating || hasErrors) return;
+
     setIsCreating(true);
-    setErrorMessage(null);
     try {
-      await onCreated(
-        await workoutsApi.create({
-          name: workoutName.trim(),
-          dayOfWeek: dayOfWeek ?? undefined,
-        }),
-      );
+      const createdWorkout = await workoutsApi.create({
+        name,
+        dayOfWeek: values.dayOfWeek ?? undefined,
+      });
+      discard();
+      await onCreated(createdWorkout);
     } catch (error) {
-      setErrorMessage(
-        error instanceof ApiError ? error.message : 'Não deu para criar. Tente de novo.',
-      );
+      showRequestError(error, [{ pattern: /nome/i, field: 'name' }]);
       setIsCreating(false);
     }
   }
 
   return (
     <form
+      ref={formRef}
+      onSubmit={(event) => void create(event)}
+      noValidate
       className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void create();
-      }}
     >
-      <input
-        value={workoutName}
-        onChange={(event) => setWorkoutName(event.target.value)}
-        placeholder="Nome, como Inferiores A"
-        aria-label="Nome do treino"
+      <TextField
+        label="Nome do treino"
+        error={fieldErrors.name}
+        value={values.name}
+        onChange={(event) => {
+          clearField('name');
+          update({ name: event.target.value });
+        }}
+        placeholder="Inferiores A"
         maxLength={80}
-        className={INPUT_CLASS_NAME}
       />
       <div className="flex flex-wrap gap-1.5">
         <FilterChip
-          active={dayOfWeek === null}
-          onClick={() => setDayOfWeek(null)}
+          active={values.dayOfWeek === null}
+          onClick={() => update({ dayOfWeek: null })}
           label="Sem dia"
         />
         {WEEKDAYS.map((weekday) => (
           <FilterChip
             key={weekday}
-            active={dayOfWeek === weekday}
-            onClick={() => setDayOfWeek(weekday)}
+            active={values.dayOfWeek === weekday}
+            onClick={() => update({ dayOfWeek: weekday })}
             label={shortWeekdayLabel(weekday)}
           />
         ))}
       </div>
-      {errorMessage && (
-        <p role="alert" className="text-sm font-semibold text-skip">
-          {errorMessage}
-        </p>
-      )}
+      <FormError>{generalError}</FormError>
       <button
         type="submit"
-        disabled={isCreating || !workoutName.trim()}
+        disabled={isCreating}
         className="min-h-[48px] w-full rounded-xl bg-brand text-sm font-extrabold text-white disabled:opacity-50"
       >
         {isCreating ? 'Criando…' : 'Criar e escolher exercícios'}

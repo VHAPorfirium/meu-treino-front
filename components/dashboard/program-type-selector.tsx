@@ -17,7 +17,7 @@ export function ProgramTypeSelector({
 }) {
   return (
     <div>
-      <p className="mb-1.5 text-xs font-extrabold text-muted2">
+      <p className="mb-1.5 text-sm font-bold text-ink">
         Tipo de programa
       </p>
       <div className="grid gap-2 sm:grid-cols-3">

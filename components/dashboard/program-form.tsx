@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import type { CreateProgramPayload, ProgramType } from '@/lib/types';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
 import { ProgramTypeSelector } from './program-type-selector';
@@ -11,11 +11,30 @@ import {
   toggleIdInSet,
 } from './selectable-chip-list';
 import { canApplyProgramWorkouts } from '@/lib/workout/empty-workout-guard';
+import { FormError, FormField, TextField } from '@/components/ui/form-field';
+import type { ErrorRule } from '@/lib/forms/form-error';
+import { useFormDraft } from '@/lib/forms/use-form-draft';
+import { useFormErrors } from '@/lib/forms/use-form-errors';
 import type { AsyncResource } from '@/lib/hooks/use-async-data';
 import { newWorkoutHref } from '@/lib/navigation/dashboard-links';
 
-const INPUT_CLASS_NAME =
-  'w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-base font-medium text-ink placeholder:text-muted2 focus:border-brand focus:outline-none';
+type ProgramField = 'name' | 'duration' | 'workouts' | 'trainees';
+
+const PROGRAM_ERROR_RULES: ErrorRule<ProgramField>[] = [
+  { pattern: /duração|dias|semanas/i, field: 'duration' },
+  { pattern: /nome/i, field: 'name' },
+  { pattern: /aluno|participante/i, field: 'trainees' },
+  { pattern: /treino|exercício/i, field: 'workouts' },
+];
+
+interface ProgramDraft {
+  name: string;
+  description: string;
+  type: ProgramType;
+  duration: string;
+  workoutIds: Set<string>;
+  traineeIds: Set<string>;
+}
 
 /** Formulário de criação: nome, tipo, duração (só quando o tipo pede), treinos e alunos. */
 export function ProgramForm({
@@ -33,120 +52,134 @@ export function ProgramForm({
   onCancel: () => void;
 }) {
   const workoutOptions = loadedWorkoutOptions.data;
-  const [programName, setProgramName] = useState('');
-  const [programDescription, setProgramDescription] = useState('');
-  const [selectedProgramType, setSelectedProgramType] = useState<ProgramType>('CONTINUOUS');
-  const [durationValue, setDurationValue] = useState('');
-  const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<Set<string>>(new Set());
-  const [selectedTraineeIds, setSelectedTraineeIds] = useState<Set<string>>(
-    new Set(suggestedTraineeId ? [suggestedTraineeId] : []),
+  const { values, update, discard } = useFormDraft<ProgramDraft>(
+    `novo-programa-${suggestedTraineeId}`,
+    () => ({
+      name: '',
+      description: '',
+      type: 'CONTINUOUS',
+      duration: '',
+      workoutIds: new Set(),
+      traineeIds: new Set(suggestedTraineeId ? [suggestedTraineeId] : []),
+    }),
   );
+  const { formRef, fieldErrors, generalError, clearField, showFieldErrors, showRequestError } =
+    useFormErrors<ProgramField>();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [validationMessage, setValidationMessage] = useState<string | null>(null);
+  const selectedTypeRule = PROGRAM_TYPE_RULES[values.type];
 
-  const selectedTypeRule = PROGRAM_TYPE_RULES[selectedProgramType];
-
-  function handleProgramTypeChange(programType: ProgramType) {
-    setSelectedProgramType(programType);
+  function changeProgramType(programType: ProgramType) {
+    clearField('duration');
     // a duração de um tipo não vale para o outro (o back recusaria)
-    setDurationValue('');
+    update({ type: programType, duration: '' });
   }
 
-  function buildPayload(): CreateProgramPayload | string {
-    if (!programName.trim()) return 'Dê um nome ao programa.';
-
-    const payload: CreateProgramPayload = {
-      name: programName.trim(),
-      description: programDescription.trim() || undefined,
-      type: selectedProgramType,
-      workoutIds: Array.from(selectedWorkoutIds),
-      userIds: Array.from(selectedTraineeIds),
-    };
-
-    if (selectedTraineeIds.size > 0) {
-      const selectedWorkoutDetails = (workoutOptions ?? [])
-        .filter((opt) => selectedWorkoutIds.has(opt.id))
-        .map((opt) => ({
-          name: opt.label.replace(/\s*·\s*sem exercícios$/i, ''),
-          exerciseCount: opt.exerciseCount ?? 1,
-        }));
-      const applyGuard = canApplyProgramWorkouts(selectedWorkoutDetails);
-      if (!applyGuard.allowed) {
-        return applyGuard.reason!;
-      }
-    }
-
-    if (selectedTypeRule.durationField) {
-      const parsedDuration = Number(durationValue);
-      const maximumDuration = selectedTypeRule.maximumDuration ?? Infinity;
-      if (!Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > maximumDuration) {
-        return `Informe a duração em ${selectedTypeRule.durationUnitLabel} (1 a ${maximumDuration}).`;
-      }
-      payload[selectedTypeRule.durationField] = parsedDuration;
-    }
-    return payload;
+  function describeDurationProblem(): string | undefined {
+    if (!selectedTypeRule.durationField) return undefined;
+    const duration = Number(values.duration);
+    const maximumDuration = selectedTypeRule.maximumDuration ?? Infinity;
+    if (Number.isInteger(duration) && duration >= 1 && duration <= maximumDuration)
+      return undefined;
+    return `Escreva a duração em ${selectedTypeRule.durationUnitLabel}, de 1 a ${maximumDuration}.`;
   }
 
-  async function handleSubmit() {
-    const payloadOrMessage = buildPayload();
-    if (typeof payloadOrMessage === 'string') {
-      setValidationMessage(payloadOrMessage);
-      return;
-    }
-    setValidationMessage(null);
+  function describeWorkoutsProblem(): string | undefined {
+    if (values.traineeIds.size === 0) return undefined;
+    const selectedWorkouts = (workoutOptions ?? [])
+      .filter((option) => values.workoutIds.has(option.id))
+      .map((option) => ({
+        name: option.label.replace(/\s*·\s*sem exercícios$/i, ''),
+        exerciseCount: option.exerciseCount ?? 1,
+      }));
+    return canApplyProgramWorkouts(selectedWorkouts).reason ?? undefined;
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const hasErrors = showFieldErrors({
+      name: values.name.trim() ? undefined : 'Dê um nome ao programa.',
+      duration: describeDurationProblem(),
+      workouts: describeWorkoutsProblem(),
+    });
+    if (isSubmitting || hasErrors) return;
+
     setIsSubmitting(true);
     try {
-      await onSubmit(payloadOrMessage);
+      await onSubmit({
+        name: values.name.trim(),
+        description: values.description.trim() || undefined,
+        type: values.type,
+        workoutIds: Array.from(values.workoutIds),
+        userIds: Array.from(values.traineeIds),
+        ...(selectedTypeRule.durationField
+          ? { [selectedTypeRule.durationField]: Number(values.duration) }
+          : {}),
+      });
+      discard();
+    } catch (error) {
+      showRequestError(error, PROGRAM_ERROR_RULES);
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-line bg-card p-4">
-      <input
-        value={programName}
-        onChange={(event) => setProgramName(event.target.value)}
-        placeholder="Nome (ex: Desafio 30 Dias: Pernas de Aço)"
-        className={INPUT_CLASS_NAME}
+    <form
+      ref={formRef}
+      onSubmit={(event) => void handleSubmit(event)}
+      noValidate
+      className="space-y-4 rounded-2xl border border-line bg-card p-4"
+    >
+      <TextField
+        label="Nome"
+        error={fieldErrors.name}
+        value={values.name}
+        onChange={(event) => {
+          clearField('name');
+          update({ name: event.target.value });
+        }}
+        placeholder="Desafio 30 dias: pernas de aço"
       />
-      <textarea
-        value={programDescription}
-        onChange={(event) => setProgramDescription(event.target.value)}
-        placeholder="Descrição (opcional)"
-        rows={2}
-        className={INPUT_CLASS_NAME}
-      />
+      <FormField label="Descrição (opcional)">
+        {(controlProps) => (
+          <textarea
+            {...controlProps}
+            value={values.description}
+            onChange={(event) => update({ description: event.target.value })}
+            rows={2}
+          />
+        )}
+      </FormField>
 
-      <ProgramTypeSelector
-        selectedProgramType={selectedProgramType}
-        onChange={handleProgramTypeChange}
-      />
+      <ProgramTypeSelector selectedProgramType={values.type} onChange={changeProgramType} />
 
       {selectedTypeRule.durationField && (
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-extrabold text-muted2">
-            Duração ({selectedTypeRule.durationUnitLabel})
-          </span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={selectedTypeRule.maximumDuration ?? undefined}
-            value={durationValue}
-            onChange={(event) => setDurationValue(event.target.value)}
-            placeholder={selectedProgramType === 'CHALLENGE' ? '30' : '4'}
-            className={`${INPUT_CLASS_NAME} max-w-[160px]`}
-          />
-        </label>
+        <TextField
+          label={`Duração em ${selectedTypeRule.durationUnitLabel}`}
+          error={fieldErrors.duration}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={selectedTypeRule.maximumDuration ?? undefined}
+          value={values.duration}
+          onChange={(event) => {
+            clearField('duration');
+            update({ duration: event.target.value });
+          }}
+          placeholder={values.type === 'CHALLENGE' ? '30' : '4'}
+        />
       )}
 
       <SelectableChipList
         title="Treinos do programa"
         options={workoutOptions}
         onRetry={retryWhenFailed(loadedWorkoutOptions)}
-        selectedIds={selectedWorkoutIds}
-        onToggle={(workoutId) => setSelectedWorkoutIds((current) => toggleIdInSet(current, workoutId))}
+        selectedIds={values.workoutIds}
+        onToggle={(workoutId) => {
+          clearField('workouts');
+          update({ workoutIds: toggleIdInSet(values.workoutIds, workoutId) });
+        }}
+        error={fieldErrors.workouts}
         emptyMessage="Nenhum treino criado ainda"
         emptyAction={{ label: 'Montar um treino', href: newWorkoutHref() }}
       />
@@ -155,32 +188,36 @@ export function ProgramForm({
         title="Alunos participantes"
         options={traineeOptions.data}
         onRetry={retryWhenFailed(traineeOptions)}
-        selectedIds={selectedTraineeIds}
-        onToggle={(traineeId) => setSelectedTraineeIds((current) => toggleIdInSet(current, traineeId))}
+        selectedIds={values.traineeIds}
+        onToggle={(traineeId) => {
+          clearField('trainees');
+          update({ traineeIds: toggleIdInSet(values.traineeIds, traineeId) });
+        }}
+        error={fieldErrors.trainees}
         emptyMessage="Você ainda não tem alunos"
         emptyAction={{ label: 'Cadastrar ou convidar', href: '/dashboard/alunos' }}
       />
       <p className="text-xs font-semibold text-muted2">
-        Quem já estiver em outro programa sai dele e entra neste. Os treinos escolhidos aparecem
-        na hora para os alunos.
+        Quem já estiver em outro programa sai dele e entra neste. Os treinos escolhidos aparecem na
+        hora para os alunos.
       </p>
 
-      {validationMessage && (
-        <p className="text-sm font-semibold text-brand-ink">{validationMessage}</p>
-      )}
+      <FormError>{generalError}</FormError>
 
       <div className="flex gap-2">
         <button
           type="button"
-          onClick={onCancel}
+          onClick={() => {
+            discard();
+            onCancel();
+          }}
           className="flex-1 rounded-xl border-2 border-ink py-2.5 text-sm font-extrabold"
         >
           Cancelar
         </button>
         <button
-          type="button"
+          type="submit"
           disabled={isSubmitting}
-          onClick={handleSubmit}
           className="flex-1 rounded-xl bg-brand py-2.5 text-sm font-extrabold text-white disabled:opacity-60"
         >
           {isSubmitting
@@ -190,6 +227,6 @@ export function ProgramForm({
               : 'Criar programa'}
         </button>
       </div>
-    </div>
+    </form>
   );
 }

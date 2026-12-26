@@ -89,14 +89,10 @@ function ProgramasContent() {
   }
 
   async function createProgram(payload: CreateProgramPayload) {
-    try {
-      const createdProgram = await programsApi.create(payload);
-      setIsCreatingProgram(false);
-      await Promise.all([refreshPrograms(), workoutOptions.reload()]);
-      setQuery({ programa: createdProgram.id });
-    } catch (error) {
-      setErrorMessage(describeErrorMessage(error, 'Não foi possível criar o programa'));
-    }
+    const createdProgram = await programsApi.create(payload);
+    setIsCreatingProgram(false);
+    await Promise.all([refreshPrograms(), workoutOptions.reload()]);
+    setQuery({ programa: createdProgram.id });
   }
 
   function toggleProgram(programId: string) {

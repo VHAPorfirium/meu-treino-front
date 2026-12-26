@@ -28,6 +28,7 @@ export function SelectableChipList({
   onToggle,
   emptyMessage,
   emptyAction,
+  error,
   disabled = false,
 }: {
   title: string;
@@ -40,11 +41,13 @@ export function SelectableChipList({
   emptyMessage: string;
   /** Onde resolver a lista vazia. */
   emptyAction?: StateAction;
+  /** O que está errado na escolha e como corrigir. */
+  error?: string;
   disabled?: boolean;
 }) {
   return (
     <div>
-      <p className="mb-1.5 text-xs font-extrabold text-muted2">{title}</p>
+      <p className="mb-1.5 text-sm font-bold text-ink">{title}</p>
       {options === null && onRetry && (
         <ErrorState title={`Não deu para carregar: ${title.toLowerCase()}`} onRetry={onRetry} isInline />
       )}
@@ -74,6 +77,12 @@ export function SelectableChipList({
           );
         })}
       </div>
+      {error && (
+        <p role="alert" className="mt-2 flex items-start gap-1.5 text-sm font-semibold text-skip">
+          <NavIcon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
+          {error}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { AttentionItem, TrainerTraineeLink, UserSummary } from '@/lib/types';
 import { notesApi, programsApi, workoutLogsApi, workoutsApi } from '@/lib/api/endpoints';
 import { describeTraineeCondition } from '@/lib/dashboard/trainee-condition';
+import { useFormDraft } from '@/lib/forms/use-form-draft';
 import { type AsyncResource, useAsyncData } from '@/lib/hooks/use-async-data';
 import type { ProfileSection as ProfileSectionName } from '@/lib/navigation/dashboard-links';
 import { NavIcon } from '@/components/ui/nav-icons';
@@ -64,7 +65,9 @@ export function TraineeProfile({
   );
   const sessions = useAsyncData(useCallback(() => loadRecentSessions(trainee.id), [trainee.id]));
   const notes = useAsyncData(useCallback(() => notesApi.forUser(trainee.id), [trainee.id]));
-  const [noteText, setNoteText] = useState('');
+  const { values: noteDraft, update: updateNote } = useFormDraft(`recado-${trainee.id}`, () => ({
+    text: '',
+  }));
   const noteInputRef = useRef<HTMLTextAreaElement>(null);
 
   // a resposta para "como está?" só aparece quando as três fontes chegaram
@@ -93,7 +96,7 @@ export function TraineeProfile({
   );
 
   function writeNote(suggestedText = '') {
-    if (suggestedText) setNoteText((currentText) => currentText || suggestedText);
+    if (suggestedText && !noteDraft.text) updateNote({ text: suggestedText });
     scrollToSection('notes');
     noteInputRef.current?.focus({ preventScroll: true });
   }
@@ -153,8 +156,8 @@ export function TraineeProfile({
         traineeId={trainee.id}
         firstName={firstName}
         notes={notes}
-        noteText={noteText}
-        onChangeNoteText={setNoteText}
+        noteText={noteDraft.text}
+        onChangeNoteText={(text) => updateNote({ text })}
         noteInputRef={noteInputRef}
       />
       <EvolutionSection
