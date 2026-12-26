@@ -9,10 +9,14 @@ export interface OngoingWorkout {
   exerciseCount: number | undefined;
 }
 
-type ExerciseLogEntry = HistoryEntry['exerciseLogs'][number];
+/** O mínimo de uma sessão para saber em que pé ela está (o histórico já tem este formato). */
+export interface SessionSnapshot extends Pick<HistoryEntry, 'date' | 'completed'> {
+  workout: { id: string; name: string };
+  exerciseLogs: Pick<HistoryEntry['exerciseLogs'][number], 'status' | 'setsCompleted'>[];
+}
 
 /** Exercício parcial só conta com série registrada (o aluno pode ter desmarcado todas). */
-function isMarked(exerciseLog: ExerciseLogEntry): boolean {
+function isMarked(exerciseLog: SessionSnapshot['exerciseLogs'][number]): boolean {
   return exerciseLog.status !== 'IN_PROGRESS' || (exerciseLog.setsCompleted ?? 0) > 0;
 }
 
@@ -21,7 +25,7 @@ function isMarked(exerciseLog: ExerciseLogEntry): boolean {
  * Só considera treinos ativos na lista dele: os outros não podem mais ser abertos.
  */
 export function findOngoingWorkout(
-  historyEntries: HistoryEntry[],
+  sessions: SessionSnapshot[],
   assignedWorkouts: Workout[],
   today: Date = new Date(),
 ): OngoingWorkout | null {
@@ -30,21 +34,21 @@ export function findOngoingWorkout(
     assignedWorkouts.filter((workout) => workout.active).map((workout) => [workout.id, workout]),
   );
 
-  const [latestOpenEntry] = historyEntries
+  const [latestOpenSession] = sessions
     .filter(
-      (historyEntry) =>
-        !historyEntry.completed &&
-        toLocalDayKey(new Date(historyEntry.date)) === todayDayKey &&
-        activeWorkoutById.has(historyEntry.workout.id),
+      (session) =>
+        !session.completed &&
+        toLocalDayKey(new Date(session.date)) === todayDayKey &&
+        activeWorkoutById.has(session.workout.id),
     )
     .sort((first, second) => second.date.localeCompare(first.date));
-  if (!latestOpenEntry) return null;
+  if (!latestOpenSession) return null;
 
   return {
-    id: latestOpenEntry.workout.id,
-    name: latestOpenEntry.workout.name,
-    markedExerciseCount: latestOpenEntry.exerciseLogs.filter(isMarked).length,
-    exerciseCount: activeWorkoutById.get(latestOpenEntry.workout.id)?._count?.exercises,
+    id: latestOpenSession.workout.id,
+    name: latestOpenSession.workout.name,
+    markedExerciseCount: latestOpenSession.exerciseLogs.filter(isMarked).length,
+    exerciseCount: activeWorkoutById.get(latestOpenSession.workout.id)?._count?.exercises,
   };
 }
 
