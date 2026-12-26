@@ -3,6 +3,9 @@
 export interface SelectableChipOption {
   id: string;
   label: string;
+  disabled?: boolean;
+  hint?: string;
+  exerciseCount?: number;
 }
 
 /** Lista de chips liga/desliga — usada para escolher treinos e alunos. */
@@ -29,14 +32,16 @@ export function SelectableChipList({
       <div className="flex flex-wrap gap-1.5">
         {options?.map((option) => {
           const isSelected = selectedIds.has(option.id);
+          const isDisabled = disabled || Boolean(option.disabled && !isSelected);
           return (
             <button
               key={option.id}
               type="button"
-              disabled={disabled}
+              disabled={isDisabled}
               onClick={() => onToggle(option.id)}
               aria-pressed={isSelected}
-              className={`max-w-full rounded-full px-3 py-1.5 text-left text-xs font-bold transition disabled:opacity-60 ${
+              title={option.hint}
+              className={`max-w-full rounded-full px-3 py-1.5 text-left text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                 isSelected ? 'bg-brand text-white shadow-brand' : 'bg-chip text-muted'
               }`}
             >

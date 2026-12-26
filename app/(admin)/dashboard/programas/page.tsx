@@ -37,10 +37,21 @@ export default function ProgramasPage() {
   const refreshWorkoutOptions = useCallback(async () => {
     const workouts = await workoutsApi.list();
     setWorkoutOptions(
-      workouts.map((workout) => ({
-        id: workout.id,
-        label: workout.program ? `${workout.name} (${workout.program.name})` : workout.name,
-      })),
+      workouts.map((workout) => {
+        const exerciseCount = workout._count?.exercises ?? 0;
+        const baseLabel = workout.program
+          ? `${workout.name} (${workout.program.name})`
+          : workout.name;
+        return {
+          id: workout.id,
+          label: exerciseCount === 0 ? `${baseLabel} · sem exercícios` : baseLabel,
+          exerciseCount,
+          hint:
+            exerciseCount === 0
+              ? 'Adicione pelo menos um exercício antes de aplicar este treino a alunos.'
+              : undefined,
+        };
+      }),
     );
   }, []);
 

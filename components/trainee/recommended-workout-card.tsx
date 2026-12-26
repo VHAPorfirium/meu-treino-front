@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import type { StatusDoDia } from '@/lib/types';
+import { canStartWorkout } from '@/lib/workout/empty-workout-guard';
 
 export interface RecommendedWorkout {
   id: string;
   name: string;
   exerciseCountLabel: string;
+  exerciseCount?: number;
   status: StatusDoDia;
 }
 
@@ -16,6 +18,32 @@ export function RecommendedWorkoutAction({
   recommendedWorkout: RecommendedWorkout;
   variant: 'on-gold' | 'on-inverse';
 }) {
+  const startCheck =
+    typeof recommendedWorkout.exerciseCount === 'number'
+      ? canStartWorkout(recommendedWorkout.exerciseCount)
+      : { allowed: true, reason: null };
+
+  if (!startCheck.allowed && recommendedWorkout.status === 'nao_iniciado') {
+    return (
+      <div className="space-y-1.5">
+        <button
+          type="button"
+          disabled
+          className="flex w-full cursor-not-allowed items-center justify-center rounded-2xl bg-chip py-3.5 text-[16px] font-extrabold text-muted2 opacity-75"
+        >
+          ▶ Começar treino
+        </button>
+        <p
+          className={`text-center text-xs font-bold ${
+            variant === 'on-gold' ? 'text-amber-50' : 'text-on-inverse-muted'
+          }`}
+        >
+          {startCheck.reason}
+        </p>
+      </div>
+    );
+  }
+
   const actionLabel =
     recommendedWorkout.status === 'em_andamento'
       ? '▶ Continuar treino'

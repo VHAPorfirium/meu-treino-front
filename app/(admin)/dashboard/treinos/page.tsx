@@ -467,6 +467,7 @@ function WorkoutEditor({
       <AssigneeSelect
         workoutId={detail.id}
         value={detail.assignees ?? []}
+        exerciseCount={detail.exercises.length}
         onChange={(assignees) => void onChanged({ ...detail, assignees })}
       />
 

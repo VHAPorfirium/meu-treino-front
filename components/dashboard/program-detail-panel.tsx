@@ -10,6 +10,7 @@ import {
   type SelectableChipOption,
   toggleIdInSet,
 } from './selectable-chip-list';
+import { canApplyProgramWorkouts } from '@/lib/workout/empty-workout-guard';
 
 const STATUS_LABEL: Record<ProgramStatus, string> = {
   ACTIVE: 'Em andamento',
@@ -51,12 +52,33 @@ export function ProgramDetailPanel({
   const currentParticipants = program.assignments.filter(
     (assignment) => assignment.status !== 'ARCHIVED',
   );
+  const activeParticipants = currentParticipants.filter(
+    (assignment) => assignment.status === 'ACTIVE',
+  );
   const pastParticipants = program.assignments.filter(
     (assignment) => assignment.status === 'ARCHIVED',
   );
   const currentParticipantIds = new Set(currentParticipants.map((assignment) => assignment.userId));
   const traineesAvailableToAdd =
     traineeOptions?.filter((trainee) => !currentParticipantIds.has(trainee.id)) ?? null;
+
+  const exerciseCountByWorkoutId = new Map(
+    (workoutOptions ?? []).map((opt) => [opt.id, opt.exerciseCount]),
+  );
+  const applyGuard = canApplyProgramWorkouts(
+    program.workouts.map((workout) => ({
+      name: workout.name,
+      exerciseCount:
+        workout._count?.exercises ?? exerciseCountByWorkoutId.get(workout.id) ?? 1,
+    })),
+  );
+  const scopedWorkoutOptions = workoutOptions
+    ? workoutOptions.map((opt) =>
+        activeParticipants.length > 0 && opt.exerciseCount === 0
+          ? { ...opt, disabled: true }
+          : opt,
+      )
+    : null;
 
   async function runAction(action: () => Promise<unknown>, fallbackMessage: string) {
     setIsBusy(true);
@@ -72,6 +94,14 @@ export function ProgramDetailPanel({
   }
 
   function toggleProgramWorkout(workoutId: string) {
+    const isAdding = !programWorkoutIds.has(workoutId);
+    const targetOption = workoutOptions?.find((opt) => opt.id === workoutId);
+    if (isAdding && activeParticipants.length > 0 && targetOption?.exerciseCount === 0) {
+      setErrorMessage(
+        'Adicione pelo menos um exercício antes de aplicar este treino aos alunos do programa.',
+      );
+      return;
+    }
     const nextWorkoutIds = toggleIdInSet(programWorkoutIds, workoutId);
     void runAction(
       () => programsApi.update(program.id, { workoutIds: Array.from(nextWorkoutIds) }),
@@ -81,6 +111,10 @@ export function ProgramDetailPanel({
 
   function addSelectedTrainees() {
     if (traineeIdsToAdd.size === 0) return;
+    if (!applyGuard.allowed) {
+      setErrorMessage(applyGuard.reason);
+      return;
+    }
     void runAction(async () => {
       await programsApi.assign(program.id, Array.from(traineeIdsToAdd));
       setTraineeIdsToAdd(new Set());
@@ -145,20 +179,25 @@ export function ProgramDetailPanel({
       </section>
 
       <section className="space-y-2">
+        {!applyGuard.allowed && (
+          <p className="rounded-xl border border-gold/40 bg-gold-bg px-3 py-2 text-xs font-bold text-gold">
+            {applyGuard.reason}
+          </p>
+        )}
         <SelectableChipList
           title="Adicionar alunos"
           options={traineesAvailableToAdd}
           selectedIds={traineeIdsToAdd}
           onToggle={(traineeId) => setTraineeIdsToAdd((current) => toggleIdInSet(current, traineeId))}
           emptyMessage={addTraineesEmptyMessage}
-          disabled={isBusy}
+          disabled={isBusy || !applyGuard.allowed}
         />
         {traineeIdsToAdd.size > 0 && (
           <button
             type="button"
-            disabled={isBusy}
+            disabled={isBusy || !applyGuard.allowed}
             onClick={addSelectedTrainees}
-            className="rounded-xl bg-brand px-4 py-2 text-sm font-extrabold text-white disabled:opacity-60"
+            className="rounded-xl bg-brand px-4 py-2 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             Colocar {traineeIdsToAdd.size} aluno{traineeIdsToAdd.size > 1 ? 's' : ''} no programa
           </button>
@@ -167,7 +206,7 @@ export function ProgramDetailPanel({
 
       <SelectableChipList
         title="Treinos do programa (salva ao tocar)"
-        options={workoutOptions}
+        options={scopedWorkoutOptions}
         selectedIds={programWorkoutIds}
         onToggle={toggleProgramWorkout}
         emptyMessage="Nenhum treino criado."

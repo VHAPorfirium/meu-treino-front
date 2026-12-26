@@ -44,6 +44,9 @@ export default function TreinosDoAlunoPage() {
   const programTypeRule = currentProgram ? PROGRAM_TYPE_RULES[currentProgram.program.type] : null;
 
   function describeWorkoutBadge(workout: Workout) {
+    if (typeof workout._count?.exercises === 'number' && workout._count.exercises === 0) {
+      return <Pill tone="skip">Sem exercícios</Pill>;
+    }
     if (!workout.active) return <Pill>Inativo</Pill>;
     const lastCompletion = lastCompletionByWorkoutId.get(workout.id);
     if (lastCompletion && Date.now() - lastCompletion.getTime() < 7 * 24 * 60 * 60 * 1000) {

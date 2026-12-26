@@ -32,6 +32,7 @@ import { useCurrentProgram } from '@/lib/programs/use-current-program';
 import { WorkoutSessionHeader } from '@/components/workout/workout-session-header';
 import { WorkoutStepBar } from '@/components/workout/workout-step-bar';
 import { summarizeWorkoutProgress } from '@/lib/workout/set-progress';
+import { canStartWorkout } from '@/lib/workout/empty-workout-guard';
 
 /** '2026-09-21' -> 'segunda, 21/09' */
 function rotuloData(iso: string): string {
@@ -405,12 +406,25 @@ export default function WorkoutSessionPage() {
           </div>
         )}
 
-        {/* só oferece começar quando o servidor diz que ainda não começou */}
-        {workout && data?.status === 'nao_iniciado' && (
-          <Button className="w-full py-4 text-[17px]" disabled={busy} onClick={start}>
-            {busy ? 'Iniciando…' : '▶ Iniciar treino'}
-          </Button>
-        )}
+        {/* só oferece começar quando o servidor diz que ainda não começou e há exercícios */}
+        {workout && data?.status === 'nao_iniciado' && (() => {
+          const startCheck = canStartWorkout(workout.exercises.length);
+          if (!startCheck.allowed) {
+            return (
+              <div className="space-y-3 rounded-2xl border border-line bg-card p-4 text-center">
+                <p className="text-sm font-bold text-brand-ink">{startCheck.reason}</p>
+                <Button className="w-full py-4 text-[17px]" disabled>
+                  ▶ Iniciar treino
+                </Button>
+              </div>
+            );
+          }
+          return (
+            <Button className="w-full py-4 text-[17px]" disabled={busy} onClick={start}>
+              {busy ? 'Iniciando…' : '▶ Iniciar treino'}
+            </Button>
+          );
+        })()}
 
         {/* espera o rascunho: o card lê o que foi digitado só ao montar (E13) */}
         {rascunhoPronto &&

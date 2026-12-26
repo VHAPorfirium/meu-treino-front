@@ -388,6 +388,7 @@ export interface ProgramWorkoutSummary {
   name: string;
   dayOfWeek: number | null;
   active: boolean;
+  _count?: { exercises: number };
 }
 
 export interface ProgramProgress {
