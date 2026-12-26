@@ -4,6 +4,18 @@ import { EmptyState } from '@/components/ui/screen-states';
 
 // Gráficos inline, sem dependências. Adaptados automaticamente ao tema claro/escuro.
 
+function NoTrainingData() {
+  return (
+    <EmptyState
+      title="Sem dados neste período"
+      action={{ label: 'Ver treinos', href: '/dashboard/treinos' }}
+      isInline
+    >
+      Os números aparecem depois do primeiro treino concluído.
+    </EmptyState>
+  );
+}
+
 export function BarChart({
   data,
   color = '#EE4E22',
@@ -14,7 +26,7 @@ export function BarChart({
   height?: number;
 }) {
   if (data.length === 0)
-    return <EmptyState title="Sem dados neste período" isInline>Os números aparecem depois do primeiro treino concluído.</EmptyState>;
+    return <NoTrainingData />;
   const max = Math.max(...data.map((d) => d.value), 1);
 
   return (
@@ -54,7 +66,7 @@ export function LineChart({
   height?: number;
 }) {
   if (points.length === 0)
-    return <EmptyState title="Sem dados neste período" isInline>Os números aparecem depois do primeiro treino concluído.</EmptyState>;
+    return <NoTrainingData />;
   const max = Math.max(...points.map((p) => p.value), 1);
   const min = Math.min(...points.map((p) => p.value), 0);
   const range = max - min || 1;

@@ -7,6 +7,7 @@ import { TraineeAvatar } from './trainee-avatar';
 import { ProgramTypeIcon } from '@/components/programs/program-type-icon';
 import { AsyncContent } from '@/components/ui/async-content';
 import { EmptyState } from '@/components/ui/screen-states';
+import { traineeProfileHref } from '@/lib/navigation/dashboard-links';
 
 /** Desafios e mesociclos em andamento, com o "Dia X de Y" de cada aluno. */
 export function ProgramsInProgressPanel({
@@ -38,7 +39,11 @@ function Participations({ programs }: { programs: TrainingProgram[] }) {
   );
   if (participations.length === 0) {
     return (
-      <EmptyState title="Nenhuma jornada em andamento" isInline>
+      <EmptyState
+        title="Nenhuma jornada em andamento"
+        action={{ label: 'Escolher um programa', href: '/dashboard/programas' }}
+        isInline
+      >
         Coloque alunos em um desafio ou mesociclo para acompanhar o dia a dia aqui.
       </EmptyState>
     );
@@ -50,9 +55,12 @@ function Participations({ programs }: { programs: TrainingProgram[] }) {
           <div key={assignment.id} className="flex items-center gap-3 py-2.5">
             <TraineeAvatar name={assignment.user.name} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-extrabold">
+              <Link
+                href={traineeProfileHref(assignment.userId)}
+                className="block truncate text-sm font-extrabold"
+              >
                 {assignment.user.name.split(' ')[0]}, {program.name}
-              </p>
+              </Link>
               <p className="text-xs font-bold text-muted2">
                 <ProgramTypeIcon programType={program.type} />
                 Dia {assignment.progress!.currentDayNumber} de{' '}
