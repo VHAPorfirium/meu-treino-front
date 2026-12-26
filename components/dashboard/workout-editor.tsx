@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { Assignee, WorkoutDetail, WorkoutExerciseItem } from '@/lib/types';
+import type { Assignee, Exercise, WorkoutDetail, WorkoutExerciseItem } from '@/lib/types';
 import { workoutsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { useWorkoutRecipients } from '@/lib/workout/use-workout-recipients';
+import { SwapExerciseDialog } from '@/components/exercises/swap-exercise-dialog';
 import { EmptyState, Notice } from '@/components/ui/screen-states';
 import { FilterChip } from './filter-chip';
 import { RecipientChips } from './recipient-chips';
@@ -39,6 +40,7 @@ export function WorkoutEditor({
   onAddExercise: () => void;
 }) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [itemToSwap, setItemToSwap] = useState<WorkoutExerciseItem | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const recipients = useWorkoutRecipients({
     workout: detail,
@@ -142,6 +144,11 @@ export function WorkoutEditor({
       throw new Error(m);
     }
   };
+  const swapExercise = async (item: WorkoutExerciseItem, newExercise: Exercise) => {
+    await workoutsApi.swapExercise(detail.id, item.id, newExercise.id);
+    await reload();
+    setItemToSwap(null);
+  };
   const removeEx = async (weId: string) => {
     try {
       await workoutsApi.removeExercise(detail.id, weId);
@@ -208,6 +215,7 @@ export function WorkoutEditor({
           items={detail.exercises}
           onReorder={reorder}
           onUpdate={updateEx}
+          onSwap={setItemToSwap}
           onRemove={removeEx}
         />
         <button
@@ -272,6 +280,14 @@ export function WorkoutEditor({
         )}
         <SendWorkoutActions recipients={recipients} onOpenPreview={() => setIsPreviewOpen(true)} />
       </div>
+
+      {itemToSwap && (
+        <SwapExerciseDialog
+          exercise={itemToSwap.exercise}
+          onSwap={(newExercise) => swapExercise(itemToSwap, newExercise)}
+          onClose={() => setItemToSwap(null)}
+        />
+      )}
 
       {isPreviewOpen && (
         <WorkoutPreviewModal
