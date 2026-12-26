@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { NavIcon } from './nav-icons';
 
 /** Verifica se a URL ou storagePath indica foto em formato HEIC/HEIF (iOS). */
 export function isHeicPath(pathOrUrl?: string | null): boolean {
@@ -41,17 +42,15 @@ export function ProgressPhotoImage({
       <div
         className={`${className} flex flex-col items-center justify-center gap-1.5 bg-chip px-2 text-center text-muted`}
       >
-        <span className={compact ? 'text-xl' : 'text-2xl'} aria-hidden>
-          📷
-        </span>
-        <p className="text-[11px] font-extrabold leading-tight text-ink">
+        <NavIcon name="photos" className={compact ? 'h-5 w-5' : 'h-6 w-6'} />
+        <p className="text-xs font-extrabold leading-tight text-ink">
           {heic ? 'Formato HEIC' : 'Foto indisponível'}
         </p>
         {!compact && (
-          <p className="text-[10.5px] leading-snug text-muted2">
+          <p className="text-xs leading-snug text-muted2">
             {heic
               ? 'Este navegador não exibe HEIC.'
-              : 'Não foi possível carregar a imagem.'}
+              : 'Não deu para carregar a imagem.'}
           </p>
         )}
         <a
@@ -59,7 +58,7 @@ export function ProgressPhotoImage({
           target="_blank"
           rel="noopener noreferrer"
           download
-          className="mt-0.5 rounded-lg bg-card px-2 py-1 text-[10.5px] font-extrabold text-brand-ink underline shadow-sm"
+          className="mt-0.5 rounded-lg bg-card px-2 py-1 text-xs font-extrabold text-brand-ink underline shadow-sm"
         >
           Baixar foto
         </a>

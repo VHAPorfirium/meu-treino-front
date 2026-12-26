@@ -1,14 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import { equipamentoExercicio, musculoExercicio, nomeExercicio } from '@/lib/exercicios/modo';
-import type { AlternativeExercise, Exercise, ExerciseStats } from '@/lib/types';
+import type { ExerciseStats } from '@/lib/types';
 import { exercisesApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { triggerHaptic } from '@/lib/haptics';
 import { SectionTitle } from '@/components/trainee/section-title';
 import { StatTile } from '@/components/trainee/stat-tile';
+import { useAsyncData } from '@/lib/hooks/use-async-data';
+import { BackButton } from '@/components/navigation/back-button';
+import { AsyncContent } from '@/components/ui/async-content';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const STRIPE =
   'repeating-linear-gradient(135deg,rgb(var(--color-chip)) 0 8px,rgb(var(--color-line)) 8px 16px)';
@@ -30,30 +35,24 @@ function splitInstructionSteps(instructions: string): string[] {
 /** Detalhe do exercício: GIF, chips, os números do aluno e o passo a passo. */
 export default function ExercicioDetailPage() {
   const { id: exerciseId } = useParams<{ id: string }>();
-  const router = useRouter();
-  const [exercise, setExercise] = useState<Exercise | null>(null);
-  const [alternatives, setAlternatives] = useState<AlternativeExercise[]>([]);
+  const loadExercise = useCallback(async () => {
+    const [exercise, alternatives] = await Promise.all([
+      exercisesApi.get(exerciseId),
+      exercisesApi.alternatives(exerciseId),
+    ]);
+    return { exercise, alternatives };
+  }, [exerciseId]);
+  const loadedExercise = useAsyncData(loadExercise);
   const [exerciseStats, setExerciseStats] = useState<ExerciseStats | null>(null);
-  const [isFavorite, setIsFavorite] = useState(false);
+  // `null` até saber: o botão não pode mostrar "Favoritar" e virar "Favorito" sozinho
+  const [isFavorite, setIsFavorite] = useState<boolean | null>(null);
   const [areAllStepsVisible, setAreAllStepsVisible] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!exerciseId) return;
     let cancelado = false;
-    setExercise(null);
-    setAlternatives([]);
     setExerciseStats(null);
+    setIsFavorite(null);
     setAreAllStepsVisible(false);
-    setErrorMessage(null);
-
-    Promise.all([exercisesApi.get(exerciseId), exercisesApi.alternatives(exerciseId)])
-      .then(([loadedExercise, loadedAlternatives]) => {
-        if (cancelado) return;
-        setExercise(loadedExercise);
-        setAlternatives(loadedAlternatives);
-      })
-      .catch(() => !cancelado && setErrorMessage('Não foi possível carregar o exercício.'));
     workoutLogsApi
       .exerciseStats(exerciseId)
       .then((stats) => !cancelado && setExerciseStats(stats))
@@ -86,38 +85,33 @@ export default function ExercicioDetailPage() {
     }
   }
 
-  const instructionSteps = exercise?.instructions ? splitInstructionSteps(exercise.instructions) : [];
-  const visibleSteps = areAllStepsVisible ? instructionSteps : instructionSteps.slice(0, COLLAPSED_STEPS_COUNT);
   const evolution = exerciseStats?.evolutionLast30DaysPercentage;
 
   return (
     <>
       <header className="safe-top sticky top-0 z-20 flex w-full items-center justify-between border-b border-line bg-paper/95 px-4 pb-3 backdrop-blur sm:px-5">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          aria-label="Voltar"
-          className="flex h-9 w-9 items-center justify-center rounded-xl bg-chip text-lg font-extrabold text-ink"
-        >
-          ←
-        </button>
-        <button
-          type="button"
-          onClick={toggleFavorite}
-          aria-pressed={isFavorite}
-          className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition active:scale-95 ${
-            isFavorite ? 'bg-gold-bg text-gold' : 'bg-chip text-muted'
-          }`}
-        >
-          {isFavorite ? '★ Favorito' : '☆ Favoritar'}
-        </button>
+        <BackButton fallbackHref="/treino" />
+        {isFavorite !== null && (
+          <button
+            type="button"
+            onClick={toggleFavorite}
+            aria-pressed={isFavorite}
+            className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-extrabold transition active:scale-95 ${
+              isFavorite ? 'bg-gold-bg text-gold' : 'bg-chip text-muted'
+            }`}
+          >
+            <NavIcon name={isFavorite ? 'star-filled' : 'star'} />
+            {isFavorite ? 'Favorito' : 'Favoritar'}
+          </button>
+        )}
       </header>
 
       <div className="space-y-4 p-5 pb-28">
-        {errorMessage && <p className="py-10 text-center text-brand-ink">{errorMessage}</p>}
-        {!exercise && !errorMessage && <p className="py-10 text-center text-muted2">Carregando…</p>}
-
-        {exercise && (
+        <AsyncContent resource={loadedExercise} errorTitle="Não deu para carregar o exercício">
+          {({ exercise, alternatives }) => {
+            const instructionSteps = exercise.instructions ? splitInstructionSteps(exercise.instructions) : [];
+            const visibleSteps = areAllStepsVisible ? instructionSteps : instructionSteps.slice(0, COLLAPSED_STEPS_COUNT);
+            return (
           <>
             <div className="overflow-hidden rounded-3xl border border-line bg-white">
               {exercise.gifUrl ? (
@@ -183,7 +177,7 @@ export default function ExercicioDetailPage() {
                       onClick={() => setAreAllStepsVisible((isVisible) => !isVisible)}
                       className="text-sm font-extrabold text-brand-ink"
                     >
-                      {areAllStepsVisible ? 'ver menos' : 'ver mais'}
+                      {areAllStepsVisible ? 'Ver menos' : 'Ver mais'}
                     </button>
                   )}
                 </div>
@@ -195,10 +189,9 @@ export default function ExercicioDetailPage() {
                 <SectionTitle>Alternativas ({alternatives.length})</SectionTitle>
                 <div className="space-y-2">
                   {alternatives.map((alternative) => (
-                    <button
+                    <Link
                       key={alternative.id}
-                      type="button"
-                      onClick={() => router.push(`/treino/exercicio/${alternative.id}`)}
+                      href={`/treino/exercicio/${alternative.id}`}
                       className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-3 text-left"
                     >
                       {alternative.thumbnailUrl ? (
@@ -221,16 +214,18 @@ export default function ExercicioDetailPage() {
                           {equipamentoExercicio(alternative)}
                         </span>
                       </span>
-                      <span className="text-muted2">›</span>
-                    </button>
+                      <NavIcon name="chevron-right" className="h-5 w-5 shrink-0 text-muted" />
+                    </Link>
                   ))}
                 </div>
               </section>
             )}
 
-            {exercise.attribution && <p className="text-center text-[10px] text-faint">{exercise.attribution}</p>}
+            {exercise.attribution && <p className="text-center text-xs text-faint">{exercise.attribution}</p>}
           </>
-        )}
+            );
+          }}
+        </AsyncContent>
       </div>
     </>
   );

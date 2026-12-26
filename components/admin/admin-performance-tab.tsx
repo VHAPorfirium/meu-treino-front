@@ -7,6 +7,7 @@ import type {
   RouteMetricSummary,
 } from '@/lib/types';
 import { formatLatencyMs, formatUptime } from '@/lib/admin/formatters';
+import { FilterChip } from '@/components/dashboard/filter-chip';
 
 const WINDOW_CHOICES: { value: number; label: string }[] = [
   { value: 60, label: 'Última 1h' },
@@ -60,14 +61,14 @@ export function AdminPerformanceTab({
         <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+              <p className="text-xs font-extrabold text-muted2">
                 Saúde da infraestrutura
               </p>
               <h2 className="font-display text-lg font-extrabold text-ink">
                 API, PostgreSQL, Cache e Memória em tempo real
               </h2>
             </div>
-            <span className="rounded-full bg-chip px-3 py-1 text-[11px] font-extrabold text-muted">
+            <span className="rounded-full bg-chip px-3 py-1 text-xs font-extrabold text-muted">
               Node {http.nodeVersion} · Uptime {formatUptime(http.uptimeSeconds)}
             </span>
           </div>
@@ -75,13 +76,13 @@ export function AdminPerformanceTab({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <InfraCard
               label="API HTTP"
-              value="● Operacional"
+              value="Operacional"
               tone="done"
               detail={`p95 ${formatLatencyMs(http.latencyMs.p95)} · ${http.requests.total} reqs (${http.requests.errorRatePct}% 5xx)`}
             />
             <InfraCard
               label="PostgreSQL"
-              value={database.status === 'ok' ? '● Saudável' : '⚠ Degradado'}
+              value={database.status === 'ok' ? 'Saudável' : 'Degradado'}
               tone={database.status === 'ok' ? 'done' : 'skip'}
               detail={`${formatLatencyMs(database.latencyMs)} · ${database.tableCount} tabelas · ${database.migrationsApplied} mig.`}
             />
@@ -105,7 +106,7 @@ export function AdminPerformanceTab({
       <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+            <p className="text-xs font-extrabold text-muted2">
               Performance HTTP {refreshing ? '· atualizando…' : ''}
             </p>
             <h2 className="font-display text-lg font-extrabold text-ink">
@@ -114,18 +115,12 @@ export function AdminPerformanceTab({
           </div>
           <div className="flex gap-1.5">
             {WINDOW_CHOICES.map((opt) => (
-              <button
+              <FilterChip
                 key={opt.value}
-                type="button"
+                active={windowMinutes === opt.value}
                 onClick={() => onChangeWindow(opt.value)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
-                  windowMinutes === opt.value
-                    ? 'bg-inverse text-on-inverse'
-                    : 'bg-chip text-muted hover:text-ink'
-                }`}
-              >
-                {opt.label}
-              </button>
+                label={opt.label}
+              />
             ))}
           </div>
         </div>
@@ -172,7 +167,7 @@ export function AdminPerformanceTab({
             {pct4xx > 0 && <div className="bg-skip" style={{ width: `${pct4xx}%` }} />}
             {pct5xx > 0 && <div className="bg-brand" style={{ width: `${pct5xx}%` }} />}
           </div>
-          <div className="mt-2 flex flex-wrap gap-4 text-[11px] font-bold text-muted2">
+          <div className="mt-2 flex flex-wrap gap-4 text-xs font-bold text-muted2">
             <span>2xx: {requests.status2xx}</span>
             <span>3xx: {requests.status3xx}</span>
             <span>4xx: {requests.status4xx}</span>
@@ -185,7 +180,7 @@ export function AdminPerformanceTab({
       <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+            <p className="text-xs font-extrabold text-muted2">
               {timelineEyebrow(windowMinutes)}
             </p>
             <h2 className="font-display text-lg font-extrabold text-ink">
@@ -197,8 +192,8 @@ export function AdminPerformanceTab({
           </span>
         </div>
 
-        <div className="no-scrollbar overflow-x-auto pb-1">
-          <div className="flex h-36 min-w-[440px] items-end gap-1.5 pt-2">
+        <div className="pb-1">
+          <div className="flex h-36 items-end gap-0.5 pt-2 sm:gap-1.5">
             {timeline.map((bucket, idx) => {
               const heightPct =
                 bucket.total > 0
@@ -222,7 +217,7 @@ export function AdminPerformanceTab({
                   }
                   aria-pressed={isSelected}
                   title={`${bucket.hour} — ${bucket.total} reqs · 4xx: ${bucket.errors4xx} · 5xx: ${bucket.errors5xx} · p95: ${formatLatencyMs(bucket.p95Ms)}`}
-                  className={`flex h-full flex-1 flex-col items-center justify-end gap-1 rounded-lg px-0.5 py-0.5 transition focus:outline-none ${
+                  className={`flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-lg px-0.5 py-0.5 transition focus:outline-none ${
                     isSelected ? 'bg-chip/80 ring-1 ring-brand' : 'hover:bg-chip/40'
                   }`}
                 >
@@ -232,7 +227,7 @@ export function AdminPerformanceTab({
                       style={{ height: `${heightPct}%` }}
                     />
                   </div>
-                  <span className="text-[10px] font-bold text-muted2">
+                  <span className="h-4 whitespace-nowrap text-xs font-bold text-muted2">
                     {idx % labelStride === 0 || idx === timeline.length - 1
                       ? bucket.hour
                       : ''}
@@ -302,13 +297,13 @@ function LatencyCard({
           : 'text-ink';
   return (
     <div className="rounded-xl border border-line bg-paper p-3.5">
-      <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+      <p className="text-xs font-extrabold text-muted2">
         {label}
       </p>
       <p className={`mt-1 font-display text-2xl font-extrabold ${toneClass}`}>
         {value}
       </p>
-      {sub && <p className="mt-0.5 text-[11px] font-semibold text-muted2">{sub}</p>}
+      {sub && <p className="mt-0.5 text-xs font-semibold text-muted2">{sub}</p>}
     </div>
   );
 }
@@ -324,7 +319,7 @@ function RouteTable({
 }) {
   return (
     <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
-      <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+      <p className="text-xs font-extrabold text-muted2">
         {eyebrow}
       </p>
       <h3 className="mb-3 font-display text-base font-extrabold text-ink">{title}</h3>
@@ -342,7 +337,7 @@ function RouteTable({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="shrink-0 rounded-md bg-chip px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-ink">
+                  <span className="shrink-0 rounded-md bg-chip px-1.5 py-0.5 font-mono text-xs font-extrabold text-ink">
                     {r.method}
                   </span>
                   <span
@@ -364,7 +359,7 @@ function RouteTable({
                   p95 {formatLatencyMs(r.p95Ms)}
                 </span>
               </div>
-              <div className="mt-1 flex flex-wrap gap-3 text-[11px] font-semibold text-muted2">
+              <div className="mt-1 flex flex-wrap gap-3 text-xs font-semibold text-muted2">
                 <span>{r.count} reqs</span>
                 <span>p50 {formatLatencyMs(r.p50Ms)}</span>
                 <span>p99 {formatLatencyMs(r.p99Ms)}</span>
@@ -401,7 +396,7 @@ function InfraCard({
         : 'text-ink';
   return (
     <div className="rounded-xl border border-line bg-paper p-3.5">
-      <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+      <p className="text-xs font-extrabold text-muted2">
         {label}
       </p>
       <p className={`mt-1 font-display text-lg font-extrabold ${toneClass}`}>

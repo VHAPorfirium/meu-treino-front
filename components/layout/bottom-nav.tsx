@@ -39,7 +39,7 @@ export function BottomNav({
               href={it.href}
               aria-current={active ? 'page' : undefined}
               onClick={() => triggerHaptic('light')}
-              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-extrabold transition active:scale-95 ${
+              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] tracking-tight font-extrabold transition active:scale-95 ${
                 active ? 'text-brand-ink' : 'text-muted2 hover:text-ink'
               }`}
             >

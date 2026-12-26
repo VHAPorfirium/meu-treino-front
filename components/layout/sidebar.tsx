@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth/auth-context';
 import { roleLabel } from '@/lib/auth/storage';
 import { applyThemePreference, readInitialIsDark } from '@/lib/theme';
 import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
+import { ScrollableRow } from '@/components/navigation/scrollable-row';
 
 /** Menu agrupado do Personal: o dia a dia, a montagem dos treinos e o acompanhamento. */
 const NAVIGATION_GROUPS: {
@@ -45,55 +46,9 @@ export function Sidebar() {
   const [isDark, setIsDark] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
-  const mobileNavRef = useRef<HTMLElement | null>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-
   useEffect(() => {
     setIsDark(readInitialIsDark());
   }, []);
-
-  const updateScrollIndicators = useCallback(() => {
-    const el = mobileNavRef.current;
-    if (!el) return;
-    const maxScrollLeft = el.scrollWidth - el.clientWidth;
-    setCanScrollLeft(el.scrollLeft > 4);
-    setCanScrollRight(maxScrollLeft - el.scrollLeft > 4);
-  }, []);
-
-  useEffect(() => {
-    const el = mobileNavRef.current;
-    if (!el) return;
-    const frameId = window.requestAnimationFrame(updateScrollIndicators);
-    el.addEventListener('scroll', updateScrollIndicators, { passive: true });
-    window.addEventListener('resize', updateScrollIndicators);
-    return () => {
-      window.cancelAnimationFrame(frameId);
-      el.removeEventListener('scroll', updateScrollIndicators);
-      window.removeEventListener('resize', updateScrollIndicators);
-    };
-  }, [updateScrollIndicators]);
-
-  useEffect(() => {
-    const el = mobileNavRef.current;
-    if (!el) return;
-    const activeLink = el.querySelector<HTMLElement>('[data-active="true"]');
-    if (activeLink && typeof activeLink.scrollIntoView === 'function') {
-      activeLink.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
-    const frameId = window.requestAnimationFrame(updateScrollIndicators);
-    return () => window.cancelAnimationFrame(frameId);
-  }, [pathname, updateScrollIndicators]);
-
-  function scrollMobileNav(direction: 'left' | 'right') {
-    const el = mobileNavRef.current;
-    if (!el) return;
-    const delta = Math.max(160, Math.round(el.clientWidth * 0.65));
-    el.scrollBy({
-      left: direction === 'right' ? delta : -delta,
-      behavior: 'smooth',
-    });
-  }
 
   function toggleTheme() {
     const willBeDark = !isDark;
@@ -111,7 +66,7 @@ export function Sidebar() {
       setSwitchError(
         err instanceof Error && err.message
           ? err.message
-          : 'Não foi possível alternar o perfil agora.',
+          : 'Não deu para alternar o perfil agora.',
       );
     } finally {
       setSwitching(false);
@@ -131,7 +86,7 @@ export function Sidebar() {
             onClick={toggleTheme}
             aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
             title="Alternar modo claro / escuro"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-on-inverse transition hover:bg-white/15 active:scale-90"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-on-inverse transition hover:bg-white/15 active:scale-90"
           >
             <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
           </button>
@@ -139,7 +94,7 @@ export function Sidebar() {
         <nav aria-label="Navegação principal do personal" className="flex flex-col gap-1">
           {NAVIGATION_GROUPS.map((navigationGroup) => (
             <div key={navigationGroup.title} className="mb-2 flex flex-col gap-1">
-              <p className="mx-3.5 mb-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-on-inverse-muted">
+              <p className="mx-3.5 mb-0.5 text-xs font-extrabold text-on-inverse-muted">
                 {navigationGroup.title}
               </p>
               {navigationGroup.links.map((n) => {
@@ -168,7 +123,7 @@ export function Sidebar() {
           {switchError && (
             <div
               role="alert"
-              className="rounded-xl bg-brand/20 p-2.5 text-[11px] font-semibold text-on-inverse"
+              className="rounded-xl bg-brand/20 p-2.5 text-xs font-semibold text-on-inverse"
             >
               <p>{switchError}</p>
               <button
@@ -200,14 +155,14 @@ export function Sidebar() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-bold">{user?.name ?? 'Personal'}</p>
-              <p className="truncate text-[11px] text-on-inverse-muted">
+              <p className="truncate text-xs text-on-inverse-muted">
                 @{user?.username || 'personal'}
               </p>
             </div>
             <button
               type="button"
               onClick={() => void logout()}
-              className="text-xs font-bold text-on-inverse-muted hover:text-on-inverse"
+              className="min-h-[44px] px-2 text-[13px] font-bold text-on-inverse-muted hover:text-on-inverse"
             >
               Sair
             </button>
@@ -228,7 +183,7 @@ export function Sidebar() {
                 type="button"
                 disabled={switching}
                 onClick={() => void handleSwitch(p.role)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 py-1.5 text-xs font-bold text-on-inverse transition active:scale-95 disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 min-h-[44px] text-[13px] font-bold text-on-inverse transition active:scale-95 disabled:opacity-50"
               >
                 <NavIcon name="switch" className="h-3.5 w-3.5" />
                 <span>{roleLabel(p.role)}</span>
@@ -239,14 +194,14 @@ export function Sidebar() {
               onClick={toggleTheme}
               aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
               title="Alternar modo claro / escuro"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-on-inverse transition active:scale-90"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-on-inverse transition active:scale-90"
             >
               <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => void logout()}
-              className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-on-inverse transition active:scale-95"
+              className="shrink-0 rounded-full bg-white/10 px-3 min-h-[44px] text-[13px] font-bold text-on-inverse transition active:scale-95"
             >
               Sair
             </button>
@@ -269,57 +224,27 @@ export function Sidebar() {
           </div>
         )}
 
-        <div className="relative flex items-center">
-          {canScrollLeft && (
-            <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-inverse via-inverse/90 to-transparent pr-4">
-              <button
-                type="button"
-                onClick={() => scrollMobileNav('left')}
-                aria-label="Ver opções anteriores do menu"
-                className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-on-inverse shadow-sm transition active:scale-90"
-              >
-                <NavIcon name="chevron-left" className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-
-          <nav
-            ref={mobileNavRef}
-            aria-label="Navegação do painel"
-            className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 pr-6"
-          >
+        <nav aria-label="Navegação do painel">
+          <ScrollableRow activeKey={pathname} tone="inverse" className="gap-1.5 pb-0.5">
             {NAV.map((n) => {
               const active = isActive(pathname, n.href);
               return (
                 <Link
                   key={n.href}
                   href={n.href}
-                  data-active={active ? 'true' : undefined}
+                  data-active={active}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+                  className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold transition active:scale-95 ${
                     active ? 'bg-brand text-white' : 'bg-white/10 text-on-inverse/90'
                   }`}
                 >
-                  <NavIcon name={n.icon} className="h-3.5 w-3.5" />
+                  <NavIcon name={n.icon} className="h-4 w-4" />
                   <span>{n.label}</span>
                 </Link>
               );
             })}
-          </nav>
-
-          {canScrollRight && (
-            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-inverse via-inverse/90 to-transparent pl-4">
-              <button
-                type="button"
-                onClick={() => scrollMobileNav('right')}
-                aria-label="Ver mais opções do menu"
-                className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-on-inverse shadow-sm transition active:scale-90"
-              >
-                <NavIcon name="chevron-right" className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-        </div>
+          </ScrollableRow>
+        </nav>
       </header>
     </>
   );

@@ -17,6 +17,8 @@ import {
   pendingCount,
 } from '../offline/queue';
 import { clearCelebratedAchievements } from '../programs/celebration-memory';
+import { discardAllDrafts } from '../forms/draft-store';
+import { rememberTemporaryPassword } from './temporary-password';
 import { clearPushSyncFlag, revokePushSubscription } from '../push/push-session';
 import type { AuthUser, ProfileChoice, Role } from '../types';
 import { authApi } from '../api/endpoints';
@@ -163,6 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function finalizeSession(authUser: AuthUser) {
     const previousUser = getUser();
     limparCache();
+    discardAllDrafts();
     clearPushSyncFlag();
 
     if (previousUser && previousUser.userId !== authUser.userId) {
@@ -203,6 +206,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mustChangePassword: res.user.mustChangePassword,
     };
     await finalizeSession(authUser);
+    if (authUser.mustChangePassword) rememberTemporaryPassword(password);
     return { requiresProfileSelection: false };
   }
 
@@ -260,6 +264,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await authApi.logout().catch(() => {});
       clearSession();
       limparCache();
+      discardAllDrafts();
       clearCelebratedAchievements();
       await limparFilaOffline();
       setLinkedProfiles([]);

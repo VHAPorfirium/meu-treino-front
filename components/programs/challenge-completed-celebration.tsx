@@ -5,10 +5,13 @@ import type { ProgramReport } from '@/lib/types';
 import { triggerHaptic } from '@/lib/haptics';
 import { buildAchievementStatsLine, buildAchievementTitle } from '@/lib/programs/achievement-summary';
 import { shareAchievement } from '@/lib/programs/achievement-share-card';
+import { useModalDismiss } from '@/lib/navigation/use-modal-dismiss';
+import { Medal } from '@/components/ui/medal';
 
-const CONFETTI_PIECES = ['🎉', '✨', '🏆', '🎊', '💪', '⭐', '🔥', '🎉', '✨', '🎊'];
+const CONFETTI_COLORS = ['#EE4E22', '#F5C451', '#30A46C', '#8E6CEF', '#FFFFFF'];
+const CONFETTI_PIECE_COUNT = 24;
 
-/** Tela cheia de "Desafio Concluído! 🏆" com medalha, relatório e compartilhamento. */
+/** Tela cheia de "Desafio concluído" com medalha, relatório e compartilhamento. */
 export function ChallengeCompletedCelebration({
   programReport,
   onClose,
@@ -21,12 +24,8 @@ export function ChallengeCompletedCelebration({
 
   useEffect(() => {
     triggerHaptic('celebration');
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, []);
+  useModalDismiss(onClose);
 
   async function handleShare() {
     setIsSharing(true);
@@ -36,7 +35,7 @@ export function ChallengeCompletedCelebration({
     } catch (error) {
       // cancelar o menu de compartilhar não é erro
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        setShareErrorMessage('Não foi possível compartilhar agora.');
+        setShareErrorMessage('Não deu para compartilhar agora.');
       }
     } finally {
       setIsSharing(false);
@@ -51,24 +50,26 @@ export function ChallengeCompletedCelebration({
       className="safe-top safe-bottom fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/80 p-5"
     >
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        {CONFETTI_PIECES.map((confettiPiece, pieceIndex) => (
+        {Array.from({ length: CONFETTI_PIECE_COUNT }, (_, pieceIndex) => (
           <span
             key={pieceIndex}
-            className="absolute animate-bounce text-3xl"
+            className="absolute h-3 w-1.5 rounded-sm motion-safe:animate-bounce"
             style={{
+              backgroundColor: CONFETTI_COLORS[pieceIndex % CONFETTI_COLORS.length],
+              rotate: `${(pieceIndex * 47) % 180}deg`,
               left: `${(pieceIndex * 97) % 100}%`,
               top: `${(pieceIndex * 37) % 90}%`,
               animationDelay: `${(pieceIndex % 5) * 150}ms`,
             }}
-          >
-            {confettiPiece}
-          </span>
+          />
         ))}
       </div>
 
       <div className="relative max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-3xl bg-card p-6 text-center shadow-soft">
-        <p className="text-7xl">🥇</p>
-        <p className="mt-3 text-[11px] font-extrabold uppercase tracking-wider text-gold">
+        <div className="flex justify-center">
+          <Medal size={96} />
+        </div>
+        <p className="mt-3 text-sm font-extrabold text-gold">
           Conquista desbloqueada
         </p>
         <h2 className="mt-1 font-display text-[24px] font-extrabold leading-tight text-ink">
@@ -113,7 +114,7 @@ function ReportStat({ value, label }: { value: string; label: string }) {
   return (
     <div className="rounded-2xl bg-chip px-2 py-3">
       <p className="font-display text-[22px] font-extrabold text-ink">{value}</p>
-      <p className="text-[11px] font-bold text-muted2">{label}</p>
+      <p className="text-xs font-bold text-muted2">{label}</p>
     </div>
   );
 }

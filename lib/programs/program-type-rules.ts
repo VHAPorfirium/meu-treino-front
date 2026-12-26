@@ -1,9 +1,10 @@
+import type { NavIconName } from '@/components/ui/nav-icons';
 import type { ProgramType } from '@/lib/types';
 
 interface ProgramTypeRule {
   label: string;
   description: string;
-  icon: string;
+  icon: NavIconName;
   /** Campo de duração que o tipo exige (null = sem duração). */
   durationField: 'targetWeeks' | 'targetDays' | null;
   durationUnitLabel: string | null;
@@ -20,7 +21,7 @@ export const PROGRAM_TYPE_RULES: Record<ProgramType, ProgramTypeRule> = {
   CONTINUOUS: {
     label: 'Treino contínuo',
     description: 'Rotina constante, sem data para acabar',
-    icon: '🔁',
+    icon: 'repeat',
     durationField: null,
     durationUnitLabel: null,
     maximumDuration: null,
@@ -30,7 +31,7 @@ export const PROGRAM_TYPE_RULES: Record<ProgramType, ProgramTypeRule> = {
   MESOCYCLE: {
     label: 'Mesociclo',
     description: 'Fase com duração em semanas',
-    icon: '🏋️',
+    icon: 'today',
     durationField: 'targetWeeks',
     durationUnitLabel: 'semanas',
     maximumDuration: 52,
@@ -40,7 +41,7 @@ export const PROGRAM_TYPE_RULES: Record<ProgramType, ProgramTypeRule> = {
   CHALLENGE: {
     label: 'Desafio',
     description: 'Prazo fechado em dias, termina com troféu',
-    icon: '🎯',
+    icon: 'programs',
     durationField: 'targetDays',
     durationUnitLabel: 'dias',
     maximumDuration: 365,

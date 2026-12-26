@@ -24,7 +24,7 @@ describe('storage — roteamento e rótulos dos 4 perfis (v2.0)', () => {
       userHome({
         userId: 'u2',
         role: 'RECEPTION',
-        name: 'Portaria',
+        name: 'Recepção',
         username: 'portaria',
         mustChangePassword: false,
       }),
@@ -33,7 +33,7 @@ describe('storage — roteamento e rótulos dos 4 perfis (v2.0)', () => {
 
   it('retorna rótulos amigáveis em pt-BR para os 4 perfis', () => {
     expect(roleLabel('ADMIN')).toBe('Administrador');
-    expect(roleLabel('RECEPTION')).toBe('Portaria');
+    expect(roleLabel('RECEPTION')).toBe('Recepção');
     expect(roleLabel('PERSONAL')).toBe('Personal');
     expect(roleLabel('TRAINEE')).toBe('Aluno');
   });

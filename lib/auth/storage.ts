@@ -83,7 +83,7 @@ export function roleLabel(role: Role): string {
     case 'ADMIN':
       return 'Administrador';
     case 'RECEPTION':
-      return 'Portaria';
+      return 'Recepção';
     case 'PERSONAL':
       return 'Personal';
     case 'TRAINEE':

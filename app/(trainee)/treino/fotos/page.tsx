@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ProgressPhoto } from '@/lib/types';
 import { photosApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
@@ -9,6 +9,9 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SectionTitle } from '@/components/trainee/section-title';
 import { PhotoComparison } from '@/components/trainee/photo-comparison';
 import { ProgressPhotoImage } from '@/components/ui/progress-photo-image';
+import { useAsyncData } from '@/lib/hooks/use-async-data';
+import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/screen-states';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const formatShortDate = (isoDate: string) =>
   new Date(isoDate).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '').toUpperCase();
@@ -79,7 +82,8 @@ type PhotosView = 'comparison' | 'timeline';
  * Upload DIRETO pro Supabase com URL assinada (a foto não passa pela API).
  */
 export default function FotosPage() {
-  const [photos, setPhotos] = useState<ProgressPhoto[] | null>(null);
+  const loadedPhotos = useAsyncData(photosApi.mine);
+  const { data: photos, setData: setPhotos } = loadedPhotos;
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -87,16 +91,6 @@ export default function FotosPage() {
   const [photoNote, setPhotoNote] = useState('');
   const [selectedView, setSelectedView] = useState<PhotosView>('comparison');
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const loadPhotos = () =>
-    photosApi
-      .mine()
-      .then(setPhotos)
-      .catch((error) => setErrorMessage(error instanceof ApiError ? error.message : 'Sem conexão'));
-
-  useEffect(() => {
-    void loadPhotos();
-  }, []);
 
   async function uploadPhoto(photoFile: File) {
     const rawExtension = (photoFile.name.split('.').pop() ?? '').toLowerCase();
@@ -143,7 +137,7 @@ export default function FotosPage() {
       if (!uploadResponse.ok) throw new Error(`upload falhou (${uploadResponse.status})`);
       await photosApi.register({ path, note: photoNote.trim() || undefined });
       setPhotoNote('');
-      await loadPhotos();
+      await loadedPhotos.reload();
     } catch (error) {
       setErrorMessage(error instanceof ApiError ? error.message : ((error as Error).message ?? 'Falha no upload'));
     } finally {
@@ -160,7 +154,7 @@ export default function FotosPage() {
       setConfirmDeleteId(null);
       setPhotos((currentPhotos) => currentPhotos?.filter((currentPhoto) => currentPhoto.id !== photo.id) ?? null);
     } catch (error) {
-      setErrorMessage(error instanceof ApiError ? error.message : 'Não foi possível apagar');
+      setErrorMessage(error instanceof ApiError ? error.message : 'Não deu para apagar');
     } finally {
       setDeletingId(null);
     }
@@ -175,8 +169,8 @@ export default function FotosPage() {
 
   return (
     <>
-      <AppHeader eyebrow="Evolução" title="Fotos" />
-      <div className="space-y-3.5 p-5 pb-28">
+      <AppHeader title="Fotos" />
+      <div className="space-y-3.5 p-4 pb-28">
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
           <input
             value={photoNote}
@@ -195,24 +189,29 @@ export default function FotosPage() {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
-            className="shrink-0 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand disabled:opacity-50"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-[15px] font-extrabold text-white disabled:opacity-50"
           >
-            {isUploading ? 'Enviando…' : '＋ Nova foto'}
+            <NavIcon name="photos" />
+            {isUploading ? 'Enviando…' : 'Nova foto'}
           </button>
         </div>
 
         {errorMessage && (
-          <p className="rounded-2xl border border-line bg-card p-3 text-center text-sm font-semibold text-brand-ink">
+          <Notice tone="error" onDismiss={() => setErrorMessage(null)}>
             {errorMessage}
-          </p>
+          </Notice>
         )}
-        {photos === null && !errorMessage && <p className="py-6 text-center text-muted2">Carregando…</p>}
+        {photos === null && loadedPhotos.hasFailed && (
+          <ErrorState
+            title="Não deu para carregar suas fotos"
+            onRetry={() => void loadedPhotos.reload()}
+          />
+        )}
+        {photos === null && !loadedPhotos.hasFailed && <LoadingState />}
         {photos?.length === 0 && (
-          <div className="py-12 text-center text-muted2">
-            <p className="text-4xl">📷</p>
-            <p className="mt-2 font-semibold">Nenhuma foto ainda.</p>
-            <p className="mt-1 text-sm">Tire a primeira hoje e compare daqui a algumas semanas.</p>
-          </div>
+          <EmptyState icon="photos" title="Nenhuma foto ainda">
+            Tire a primeira hoje e compare daqui a algumas semanas.
+          </EmptyState>
         )}
 
         {photos && photos.length > 0 && (
@@ -252,13 +251,13 @@ export default function FotosPage() {
                       />
                       {isConfirming ? (
                         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 p-2 text-center">
-                          <p className="text-[11px] font-extrabold text-white">Apagar foto?</p>
+                          <p className="text-[13px] font-extrabold text-white">Apagar foto?</p>
                           <div className="flex gap-1.5">
                             <button
                               type="button"
                               disabled={isDeleting}
                               onClick={() => setConfirmDeleteId(null)}
-                              className="rounded-lg bg-white/20 px-2.5 py-1 text-[11px] font-extrabold text-white"
+                              className="rounded-lg bg-white/20 px-2.5 py-1 text-xs font-extrabold text-white"
                             >
                               Não
                             </button>
@@ -266,7 +265,7 @@ export default function FotosPage() {
                               type="button"
                               disabled={isDeleting}
                               onClick={() => void confirmRemovePhoto(photo)}
-                              className="rounded-lg bg-brand px-2.5 py-1 text-[11px] font-extrabold text-white disabled:opacity-50"
+                              className="rounded-lg bg-brand px-2.5 py-1 text-xs font-extrabold text-white disabled:opacity-50"
                             >
                               {isDeleting ? '…' : 'Sim'}
                             </button>
@@ -274,7 +273,7 @@ export default function FotosPage() {
                         </div>
                       ) : (
                         <figcaption className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1">
-                          <span className="truncate rounded-md bg-black/45 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                          <span className="truncate rounded-md bg-black/45 px-1.5 py-0.5 text-xs font-extrabold text-white">
                             {formatShortDate(photo.takenAt)}
                             {selectedView === 'timeline' && photo.note ? ` · ${photo.note}` : ''}
                           </span>
@@ -282,9 +281,9 @@ export default function FotosPage() {
                             type="button"
                             onClick={() => setConfirmDeleteId(photo.id)}
                             aria-label="Apagar foto"
-                            className="shrink-0 rounded-md bg-black/45 px-1.5 py-0.5 text-[10px] font-extrabold text-white"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-black/45 text-white"
                           >
-                            ✕
+                            <NavIcon name="close" className="h-3.5 w-3.5" />
                           </button>
                         </figcaption>
                       )}
@@ -293,8 +292,8 @@ export default function FotosPage() {
                 })}
               </div>
             </section>
-            <p className="text-center text-[11px] text-muted2">
-              Suas fotos ficam privadas — só você e o personal do vínculo atual veem.
+            <p className="text-center text-xs text-muted2">
+              Suas fotos são privadas: só você e seu personal atual veem.
             </p>
           </>
         )}

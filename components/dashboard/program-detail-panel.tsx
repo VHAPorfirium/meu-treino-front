@@ -1,20 +1,27 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import type { ProgramAssignmentDetail, ProgramStatus, TrainingProgram } from '@/lib/types';
 import { programsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
 import {
+  retryWhenFailed,
   SelectableChipList,
   type SelectableChipOption,
   toggleIdInSet,
 } from './selectable-chip-list';
 import { canApplyProgramWorkouts } from '@/lib/workout/empty-workout-guard';
+import type { AsyncResource } from '@/lib/hooks/use-async-data';
+import { EmptyState } from '@/components/ui/screen-states';
+import { newWorkoutHref, traineeProfileHref } from '@/lib/navigation/dashboard-links';
+import { WorkoutPreviewById } from './workout-preview-modal';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const STATUS_LABEL: Record<ProgramStatus, string> = {
   ACTIVE: 'Em andamento',
-  COMPLETED: 'Concluído 🏆',
+  COMPLETED: 'Concluído',
   ARCHIVED: 'Encerrado',
 };
 
@@ -31,20 +38,31 @@ function describeErrorMessage(error: unknown, fallbackMessage: string) {
 /** Painel expandido de um programa: participantes e progresso, treinos, excluir. */
 export function ProgramDetailPanel({
   program,
-  workoutOptions,
-  traineeOptions,
+  workoutOptions: loadedWorkoutOptions,
+  traineeOptions: loadedTraineeOptions,
+  suggestedTraineeId,
   onChanged,
   onDeleted,
 }: {
   program: TrainingProgram;
-  workoutOptions: SelectableChipOption[] | null;
-  traineeOptions: SelectableChipOption[] | null;
+  workoutOptions: AsyncResource<SelectableChipOption[]>;
+  traineeOptions: AsyncResource<SelectableChipOption[]>;
+  /** Aluno que já vem marcado, quando a pessoa veio da ficha dele. */
+  suggestedTraineeId: string;
   onChanged: () => Promise<void>;
   onDeleted: () => Promise<void>;
 }) {
+  const workoutOptions = loadedWorkoutOptions.data;
+  const traineeOptions = loadedTraineeOptions.data;
   const [isBusy, setIsBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [traineeIdsToAdd, setTraineeIdsToAdd] = useState<Set<string>>(new Set());
+  const [previewedWorkoutId, setPreviewedWorkoutId] = useState<string | null>(null);
+  const [traineeIdsToAdd, setTraineeIdsToAdd] = useState<Set<string>>(() => {
+    const isAlreadyIn = program.assignments.some(
+      ({ userId, status }) => userId === suggestedTraineeId && status !== 'ARCHIVED',
+    );
+    return new Set(suggestedTraineeId && !isAlreadyIn ? [suggestedTraineeId] : []);
+  });
   const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -105,7 +123,7 @@ export function ProgramDetailPanel({
     const nextWorkoutIds = toggleIdInSet(programWorkoutIds, workoutId);
     void runAction(
       () => programsApi.update(program.id, { workoutIds: Array.from(nextWorkoutIds) }),
-      'Não foi possível salvar os treinos',
+      'Não deu para salvar os treinos',
     );
   }
 
@@ -118,14 +136,14 @@ export function ProgramDetailPanel({
     void runAction(async () => {
       await programsApi.assign(program.id, Array.from(traineeIdsToAdd));
       setTraineeIdsToAdd(new Set());
-    }, 'Não foi possível adicionar os alunos');
+    }, 'Não deu para adicionar os alunos');
   }
 
   function confirmArchiveParticipant(assignment: ProgramAssignmentDetail) {
     setConfirmArchiveId(null);
     void runAction(
       () => programsApi.archiveAssignment(assignment.id),
-      'Não foi possível encerrar a participação',
+      'Não deu para encerrar a participação',
     );
   }
 
@@ -137,24 +155,48 @@ export function ProgramDetailPanel({
       setConfirmDelete(false);
       await onDeleted();
     } catch (error) {
-      setErrorMessage(describeErrorMessage(error, 'Não foi possível excluir'));
+      setErrorMessage(describeErrorMessage(error, 'Não deu para excluir'));
       setIsBusy(false);
     }
   }
 
-  const addTraineesEmptyMessage =
-    traineeOptions && traineeOptions.length === 0
-      ? 'Nenhum aluno vinculado ainda. Vincule alunos na aba Alunos.'
-      : 'Todos os alunos vinculados já estão neste programa.';
+  const hasNoTrainees = traineeOptions?.length === 0;
 
   return (
     <div className="mt-4 space-y-5 border-t border-line pt-4">
       {program.description && <p className="text-sm text-muted">{program.description}</p>}
 
+      {program.workouts.length > 0 && (
+        <section>
+          <h3 className="mb-1.5 text-sm font-extrabold">Ver como o aluno vê</h3>
+          <div className="flex flex-wrap gap-1.5">
+            {program.workouts.map((workout) => (
+              <button
+                key={workout.id}
+                type="button"
+                onClick={() => setPreviewedWorkoutId(workout.id)}
+                className="inline-flex min-h-[40px] max-w-full items-center gap-1 rounded-xl border border-line bg-paper px-3.5 text-left text-[13px] font-bold text-ink"
+              >
+                {workout.name}
+                <NavIcon name="chevron-right" className="h-3.5 w-3.5 shrink-0 text-muted" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {previewedWorkoutId && (
+        <WorkoutPreviewById
+          workoutId={previewedWorkoutId}
+          onClose={() => setPreviewedWorkoutId(null)}
+        />
+      )}
+
       <section className="space-y-2">
-        <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">Participantes</p>
+        <p className="text-xs font-extrabold text-muted2">Participantes</p>
         {currentParticipants.length === 0 && (
-          <p className="text-sm text-muted2">Nenhum aluno neste programa.</p>
+          <EmptyState title="Nenhum aluno neste programa" isInline>
+            Escolha abaixo quem vai participar.
+          </EmptyState>
         )}
         {currentParticipants.map((assignment) => (
           <ParticipantRow
@@ -187,9 +229,15 @@ export function ProgramDetailPanel({
         <SelectableChipList
           title="Adicionar alunos"
           options={traineesAvailableToAdd}
+          onRetry={retryWhenFailed(loadedTraineeOptions)}
           selectedIds={traineeIdsToAdd}
           onToggle={(traineeId) => setTraineeIdsToAdd((current) => toggleIdInSet(current, traineeId))}
-          emptyMessage={addTraineesEmptyMessage}
+          emptyMessage={
+            hasNoTrainees ? 'Você ainda não tem alunos' : 'Todos os seus alunos já estão aqui'
+          }
+          emptyAction={
+            hasNoTrainees ? { label: 'Cadastrar ou convidar', href: '/dashboard/alunos' } : undefined
+          }
           disabled={isBusy || !applyGuard.allowed}
         />
         {traineeIdsToAdd.size > 0 && (
@@ -197,7 +245,7 @@ export function ProgramDetailPanel({
             type="button"
             disabled={isBusy || !applyGuard.allowed}
             onClick={addSelectedTrainees}
-            className="rounded-xl bg-brand px-4 py-2 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-xl bg-brand px-4 min-h-[40px] text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             Colocar {traineeIdsToAdd.size} aluno{traineeIdsToAdd.size > 1 ? 's' : ''} no programa
           </button>
@@ -207,9 +255,11 @@ export function ProgramDetailPanel({
       <SelectableChipList
         title="Treinos do programa (salva ao tocar)"
         options={scopedWorkoutOptions}
+        onRetry={retryWhenFailed(loadedWorkoutOptions)}
         selectedIds={programWorkoutIds}
         onToggle={toggleProgramWorkout}
-        emptyMessage="Nenhum treino criado."
+        emptyMessage="Nenhum treino criado ainda"
+        emptyAction={{ label: 'Montar um treino', href: newWorkoutHref() }}
         disabled={isBusy}
       />
 
@@ -225,7 +275,7 @@ export function ProgramDetailPanel({
               type="button"
               disabled={isBusy}
               onClick={() => setConfirmDelete(false)}
-              className="rounded-xl border border-line px-3 py-1.5 text-xs font-extrabold text-muted"
+              className="rounded-xl border border-line px-3 min-h-[40px] text-[13px] font-extrabold text-muted"
             >
               Cancelar
             </button>
@@ -233,7 +283,7 @@ export function ProgramDetailPanel({
               type="button"
               disabled={isBusy}
               onClick={() => void confirmDeleteProgram()}
-              className="rounded-xl bg-brand px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-60"
+              className="rounded-xl bg-brand px-3.5 min-h-[40px] text-[13px] font-extrabold text-white disabled:opacity-60"
             >
               {isBusy ? 'Excluindo…' : 'Sim, excluir'}
             </button>
@@ -276,9 +326,14 @@ function ParticipantRow({
   return (
     <div className="rounded-xl border border-line bg-paper px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 truncate text-sm font-extrabold">{assignment.user.name}</p>
+        <Link
+          href={traineeProfileHref(assignment.userId)}
+          className="min-w-0 flex-1 truncate text-sm font-extrabold underline-offset-2 hover:underline"
+        >
+          {assignment.user.name}
+        </Link>
         <span
-          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${STATUS_CLASS_NAME[assignment.status]}`}
+          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${STATUS_CLASS_NAME[assignment.status]}`}
         >
           {STATUS_LABEL[assignment.status]}
         </span>
@@ -288,13 +343,15 @@ function ParticipantRow({
           onClick={onRequestArchive}
           className="shrink-0 text-xs font-bold text-muted2 underline disabled:opacity-60"
         >
-          encerrar
+          Encerrar
         </button>
       </div>
       <p className="mt-0.5 text-xs font-semibold text-muted2">
         Desde {startDateLabel}
         {hasDeadline && assignment.progress &&
-          ` · Dia ${assignment.progress.currentDayNumber} de ${assignment.progress.totalDays} · ${assignment.progress.completedWorkoutsCount} treinos feitos`}
+          ` · Dia ${assignment.progress.currentDayNumber} de ${assignment.progress.totalDays} · ${assignment.progress.completedWorkoutsCount} ${
+            assignment.progress.completedWorkoutsCount === 1 ? 'treino feito' : 'treinos feitos'
+          }`}
         {assignment.reportData &&
           ` · ${assignment.reportData.completedWorkoutsCount} treinos${
             assignment.reportData.loadEvolutionPercentage != null
@@ -305,7 +362,7 @@ function ParticipantRow({
       {hasDeadline && assignment.progress && (
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-chip">
           <div
-            className="h-full rounded-full bg-amber-500"
+            className="h-full rounded-full bg-gold"
             style={{ width: `${assignment.progress.progressPercentage}%` }}
           />
         </div>
@@ -320,7 +377,7 @@ function ParticipantRow({
               type="button"
               disabled={disabled}
               onClick={onCancelArchive}
-              className="rounded-lg border border-line px-2.5 py-1 text-xs font-extrabold text-muted"
+              className="rounded-lg border border-line px-2.5 min-h-[40px] text-[13px] font-extrabold text-muted"
             >
               Cancelar
             </button>
@@ -328,7 +385,7 @@ function ParticipantRow({
               type="button"
               disabled={disabled}
               onClick={onConfirmArchive}
-              className="rounded-lg bg-brand px-3 py-1 text-xs font-extrabold text-white disabled:opacity-60"
+              className="rounded-lg bg-brand px-3 min-h-[40px] text-[13px] font-extrabold text-white disabled:opacity-60"
             >
               Confirmar
             </button>

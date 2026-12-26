@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { ProgressPhoto } from '@/lib/types';
 import { isHeicPath } from '@/components/ui/progress-photo-image';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const formatShortDate = (isoDate: string) =>
   new Date(isoDate).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '').toUpperCase();
@@ -30,13 +31,11 @@ export function PhotoComparison({ beforePhoto, afterPhoto }: { beforePhoto: Prog
     <div>
       {hasDecodeError ? (
         <div className="rounded-3xl border border-line bg-card p-5 text-center">
-          <p className="text-3xl" aria-hidden>
-            📷
-          </p>
+          <NavIcon name="photos" className="mx-auto h-7 w-7 text-muted" />
           <p className="mt-2 text-sm font-extrabold text-ink">
             {anyHeic
               ? 'Foto em formato HEIC incompatível com este navegador'
-              : 'Não foi possível exibir uma das fotos do comparador'}
+              : 'Não deu para exibir uma das fotos do comparador'}
           </p>
           <p className="mt-1 text-xs text-muted">
             {anyHeic
@@ -92,13 +91,13 @@ export function PhotoComparison({ beforePhoto, afterPhoto }: { beforePhoto: Prog
           </div>
           <div className="pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 bg-white" style={{ left: `${dividerPercentage}%` }}>
             <span className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white font-extrabold text-[#191512] shadow-lg">
-              ⇆
+              <NavIcon name="switch" className="h-4 w-4" />
             </span>
           </div>
-          <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-0.5 text-[10px] font-extrabold text-white">
+          <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-0.5 text-xs font-extrabold text-white">
             {formatShortDate(beforePhoto.takenAt)}
           </span>
-          <span className="absolute bottom-2 right-2 rounded-md bg-black/45 px-2 py-0.5 text-[10px] font-extrabold text-white">
+          <span className="absolute bottom-2 right-2 rounded-md bg-black/45 px-2 py-0.5 text-xs font-extrabold text-white">
             {formatShortDate(afterPhoto.takenAt)}
           </span>
           <input

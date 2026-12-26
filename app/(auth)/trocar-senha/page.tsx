@@ -1,235 +1,164 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth/auth-context';
+import { passwordChecklist } from '@/lib/auth/credentials';
 import { roleHome } from '@/lib/auth/storage';
+import { forgetTemporaryPassword, readTemporaryPassword } from '@/lib/auth/temporary-password';
 import { authApi } from '@/lib/api/endpoints';
-import { ApiError } from '@/lib/api/client';
-import { passwordChecklist, validateStrongPassword } from '@/lib/auth/credentials';
+import {
+  CHANGE_PASSWORD_ERROR_RULES,
+  type ChangePasswordField,
+  validateChangePasswordFields,
+} from '@/lib/forms/change-password-fields';
+import { useFormErrors } from '@/lib/forms/use-form-errors';
+import { useGoBack } from '@/lib/navigation/use-go-back';
 import { triggerHaptic } from '@/lib/haptics';
+import { AppLoading } from '@/components/layout/app-loading';
+import { FormError, PasswordField, PasswordRequirements } from '@/components/ui/form-field';
 
 export default function TrocarSenhaPage() {
   const { user, loading, logout, completePasswordChange } = useAuth();
   const router = useRouter();
-  const [currentPassword, setCurrentPassword] = useState('');
+  const goBack = useGoBack(user ? roleHome(user.role) : '/login');
+  const [currentPassword, setCurrentPassword] = useState(readTemporaryPassword);
+  // quem acabou de entrar com a senha temporária não precisa digitá-la de novo
+  const [isCurrentPasswordKnown, setIsCurrentPasswordKnown] = useState(currentPassword !== '');
   const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPasswords, setShowPasswords] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const { formRef, fieldErrors, generalError, clearField, showFieldErrors, showRequestError } =
+    useFormErrors<ChangePasswordField>();
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.replace('/login');
-    }
+    if (!loading && !user) router.replace('/login');
   }, [user, loading, router]);
 
-  if (loading || !user) {
-    return (
-      <div className="app-shell items-center justify-center">
-        <p className="text-muted2">Carregando…</p>
-      </div>
-    );
-  }
+  if (loading || !user) return <AppLoading />;
 
-  const check = passwordChecklist(newPassword);
+  const isFirstAccess = user.mustChangePassword;
+  const requirements = passwordChecklist(newPassword);
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (busy) return;
-
-    if (!currentPassword) {
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const errors = validateChangePasswordFields({ currentPassword, newPassword, confirmation });
+    if (isSaving || showFieldErrors(errors)) {
       triggerHaptic('warning');
-      setError('Informe sua senha atual.');
       return;
     }
 
-    const strength = validateStrongPassword(newPassword);
-    if (!strength.valid) {
-      triggerHaptic('warning');
-      setError(strength.reason ?? 'A nova senha não atende aos requisitos.');
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      triggerHaptic('warning');
-      setError('A confirmação não confere com a nova senha.');
-      return;
-    }
-
-    if (newPassword === currentPassword) {
-      triggerHaptic('warning');
-      setError('A nova senha deve ser diferente da senha atual.');
-      return;
-    }
-
-    setBusy(true);
-    setError(null);
+    setIsSaving(true);
     try {
       await authApi.changePassword(currentPassword, newPassword);
+      forgetTemporaryPassword();
       triggerHaptic('success');
       completePasswordChange();
-    } catch (err) {
+    } catch (error) {
       triggerHaptic('warning');
-      setError(
-        err instanceof ApiError ? err.message : 'Não foi possível atualizar a senha.',
-      );
+      // se a senha atual não servir mais, o campo dela precisa estar à vista
+      setIsCurrentPasswordKnown(false);
+      showRequestError(error, CHANGE_PASSWORD_ERROR_RULES);
     } finally {
-      setBusy(false);
+      setIsSaving(false);
     }
   }
 
-  const inputClass =
-    'w-full rounded-xl border border-line bg-paper px-4 py-3 text-base font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none transition';
-
   return (
-    <div className="app-shell safe-top safe-bottom items-center justify-center px-5 py-8 sm:px-6">
-      <div className="w-full max-w-md">
-        <div className="flex flex-col items-center text-center">
-          <div className="font-display text-[26px] font-extrabold uppercase tracking-[0.22em] text-brand">
-            Ritmo
-          </div>
-          <h1 className="mt-4 font-display text-[24px] font-extrabold tracking-tight text-ink">
-            Defina sua nova senha
-          </h1>
-          <p className="mt-1.5 text-sm font-semibold text-muted2">
-            Olá, {user.name.split(' ')[0]}!{' '}
-            {user.mustChangePassword
-              ? 'Por segurança, crie uma senha pessoal forte antes de continuar.'
-              : 'Atualize sua senha de acesso abaixo.'}
-          </p>
+    <main className="app-shell safe-top safe-bottom justify-center px-5 py-8">
+      <p className="font-display text-[22px] font-extrabold uppercase tracking-[0.22em] text-brand">
+        Ritmo
+      </p>
+      <h1 className="mt-6 font-display text-[30px] font-extrabold leading-tight tracking-tight text-ink">
+        {isFirstAccess ? `${user.name.split(' ')[0]}, crie sua senha` : 'Trocar senha'}
+      </h1>
+      <p className="mt-2 text-[15px] font-medium text-muted">
+        {isFirstAccess
+          ? 'A senha temporária só serve para este primeiro acesso. Depois daqui você já entra no app.'
+          : 'A senha nova vale já no próximo acesso.'}
+      </p>
+
+      <form
+        ref={formRef}
+        onSubmit={(event) => void save(event)}
+        noValidate
+        className="mt-6 space-y-5"
+      >
+        {!isCurrentPasswordKnown && (
+          <PasswordField
+            label={isFirstAccess ? 'Senha temporária' : 'Senha atual'}
+            error={fieldErrors.currentPassword}
+            name="current-password"
+            value={currentPassword}
+            onChange={(event) => {
+              clearField('currentPassword');
+              setCurrentPassword(event.target.value);
+            }}
+            autoComplete="current-password"
+          />
+        )}
+        <div className="space-y-2.5">
+          <PasswordField
+            label="Nova senha"
+            error={fieldErrors.newPassword}
+            name="new-password"
+            value={newPassword}
+            onChange={(event) => {
+              clearField('newPassword');
+              setNewPassword(event.target.value);
+            }}
+            autoComplete="new-password"
+            maxLength={128}
+          />
+          <PasswordRequirements
+            requirements={[
+              { label: '8 caracteres ou mais', isMet: requirements.minLength },
+              { label: 'Uma letra', isMet: requirements.hasLetter },
+              { label: 'Um número', isMet: requirements.hasNumber },
+              { label: 'Um símbolo, como ! ou @', isMet: requirements.hasSpecial },
+            ]}
+          />
         </div>
-
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          className="mt-6 space-y-4 rounded-3xl border border-line bg-card p-6 shadow-soft sm:p-7"
+        <PasswordField
+          label="Repita a nova senha"
+          error={fieldErrors.confirmation}
+          name="confirm-password"
+          value={confirmation}
+          onChange={(event) => {
+            clearField('confirmation');
+            setConfirmation(event.target.value);
+          }}
+          autoComplete="new-password"
+          maxLength={128}
+        />
+        <FormError>{generalError}</FormError>
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="min-h-[56px] w-full rounded-2xl bg-brand text-lg font-extrabold text-white shadow-brand transition active:scale-[0.99] disabled:opacity-60"
         >
-          <div className="space-y-1.5">
-            <label htmlFor="pwd-current" className="block text-xs font-extrabold uppercase tracking-wide text-muted">
-              Senha atual
-            </label>
-            <input
-              id="pwd-current"
-              name="current-password"
-              type={showPasswords ? 'text' : 'password'}
-              autoComplete="current-password"
-              placeholder="Digite sua senha atual ou temporária"
-              value={currentPassword}
-              disabled={busy}
-              onChange={(e) => {
-                setError(null);
-                setCurrentPassword(e.target.value);
-              }}
-              className={inputClass}
-            />
-          </div>
+          {isSaving ? 'Salvando…' : isFirstAccess ? 'Salvar e entrar' : 'Salvar nova senha'}
+        </button>
+      </form>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="pwd-new" className="block text-xs font-extrabold uppercase tracking-wide text-muted">
-                Nova senha
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowPasswords((v) => !v)}
-                className="text-xs font-extrabold text-brand-ink hover:underline"
-              >
-                {showPasswords ? 'Ocultar senhas' : 'Mostrar senhas'}
-              </button>
-            </div>
-            <input
-              id="pwd-new"
-              name="new-password"
-              type={showPasswords ? 'text' : 'password'}
-              autoComplete="new-password"
-              placeholder="Crie uma senha forte"
-              value={newPassword}
-              disabled={busy}
-              onChange={(e) => {
-                setError(null);
-                setNewPassword(e.target.value);
-              }}
-              className={inputClass}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="pwd-confirm" className="block text-xs font-extrabold uppercase tracking-wide text-muted">
-              Confirmar nova senha
-            </label>
-            <input
-              id="pwd-confirm"
-              name="confirm-password"
-              type={showPasswords ? 'text' : 'password'}
-              autoComplete="new-password"
-              placeholder="Repita a nova senha"
-              value={confirmPassword}
-              disabled={busy}
-              onChange={(e) => {
-                setError(null);
-                setConfirmPassword(e.target.value);
-              }}
-              className={inputClass}
-            />
-          </div>
-
-          <ul className="grid grid-cols-1 gap-1.5 rounded-2xl border border-line bg-paper p-3.5 text-xs font-bold sm:grid-cols-2">
-            <ChecklistRow ok={check.minLength} label="Mínimo 8 caracteres" />
-            <ChecklistRow ok={check.hasLetter} label="Pelo menos 1 letra" />
-            <ChecklistRow ok={check.hasNumber} label="Pelo menos 1 número" />
-            <ChecklistRow ok={check.hasSpecial} label="1 caractere especial (!@#$)" />
-          </ul>
-
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl border border-brand/30 bg-brand/10 px-3.5 py-2.5 text-sm font-semibold text-brand-ink animate-shake"
-            >
-              {error}
-            </p>
-          )}
-
+      <div className="mt-4 flex items-center justify-between">
+        {!isFirstAccess && (
           <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-xl bg-brand py-3.5 text-base font-extrabold text-white shadow-brand transition active:scale-[0.99] disabled:opacity-60"
+            type="button"
+            onClick={goBack}
+            className="min-h-[48px] text-[15px] font-bold text-muted"
           >
-            {busy ? 'Salvando…' : 'Salvar nova senha'}
+            Voltar
           </button>
-
-          <div className="flex items-center justify-between pt-1">
-            {!user.mustChangePassword ? (
-              <button
-                type="button"
-                onClick={() => router.replace(roleHome(user.role))}
-                className="text-xs font-extrabold text-muted hover:text-ink"
-              >
-                ← Voltar
-              </button>
-            ) : (
-              <span />
-            )}
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="text-xs font-extrabold text-muted2 hover:text-brand-ink"
-            >
-              Sair da conta
-            </button>
-          </div>
-        </form>
+        )}
+        <button
+          type="button"
+          onClick={() => void logout()}
+          className="min-h-[48px] text-[15px] font-bold text-muted"
+        >
+          Sair da conta
+        </button>
       </div>
-    </div>
-  );
-}
-
-function ChecklistRow({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <li className={`flex items-center gap-1.5 ${ok ? 'text-done' : 'text-muted2'}`}>
-      <span aria-hidden="true">{ok ? '✓' : '○'}</span>
-      <span>{label}</span>
-    </li>
+    </main>
   );
 }

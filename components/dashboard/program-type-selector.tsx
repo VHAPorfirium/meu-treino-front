@@ -5,6 +5,7 @@ import {
   PROGRAM_TYPE_RULES,
   PROGRAM_TYPES_IN_DISPLAY_ORDER,
 } from '@/lib/programs/program-type-rules';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 /** Os 3 cards que definem se é treino normal constante, mesociclo ou desafio. */
 export function ProgramTypeSelector({
@@ -16,7 +17,7 @@ export function ProgramTypeSelector({
 }) {
   return (
     <div>
-      <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+      <p className="mb-1.5 text-sm font-bold text-ink">
         Tipo de programa
       </p>
       <div className="grid gap-2 sm:grid-cols-3">
@@ -33,7 +34,7 @@ export function ProgramTypeSelector({
                 isSelected ? 'border-brand bg-paper' : 'border-line bg-card hover:bg-chip'
               }`}
             >
-              <p className="text-xl">{programTypeRule.icon}</p>
+              <NavIcon name={programTypeRule.icon} className="h-5 w-5 text-muted" />
               <p className="mt-1 text-sm font-extrabold text-ink">{programTypeRule.label}</p>
               <p className="text-xs font-semibold text-muted2">{programTypeRule.description}</p>
             </button>

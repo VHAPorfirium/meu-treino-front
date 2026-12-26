@@ -1,12 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import type { HistoryEntry, UserSummary } from '@/lib/types';
 import { usersApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
+import { ProgramTypeIcon } from '@/components/programs/program-type-icon';
 import { buildHistoryCsv, downloadTextFile } from '@/lib/dashboard/history-csv';
 import { formatWorkoutDisplayName } from '@/lib/trainee/weekly-goal';
 import { PageHead } from '@/components/dashboard/page-head';
+import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/screen-states';
+import { NavIcon } from '@/components/ui/nav-icons';
+import { newWorkoutHref, traineeProfileHref } from '@/lib/navigation/dashboard-links';
 
 type PeriodFilter = '7' | '30' | '90' | 'all';
 type StatusFilter = 'all' | 'completed' | 'open';
@@ -56,12 +61,14 @@ export default function AdminHistoricoPage() {
   const [lastBatchSize, setLastBatchSize] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [registeredTrainees, setRegisteredTrainees] = useState<UserSummary[]>([]);
+  const [hasFailed, setHasFailed] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [traineeFilter, setTraineeFilter] = useState('all');
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('30');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
-  useEffect(() => {
+  const loadFirstPage = useCallback(() => {
+    setHasFailed(false);
     workoutLogsApi
       .historyPage({ limit: HISTORY_PAGE_SIZE, offset: 0 })
       .then(({ items, total }) => {
@@ -69,9 +76,11 @@ export default function AdminHistoricoPage() {
         setTotalCount(total);
         setLastBatchSize(items.length);
       })
-      .catch(() => setErrorMessage('Não foi possível carregar o histórico.'));
+      .catch(() => setHasFailed(true));
     usersApi.list({ role: 'TRAINEE' }).then(setRegisteredTrainees).catch(() => {});
   }, []);
+
+  useEffect(loadFirstPage, [loadFirstPage]);
 
   const loadedCount = historyEntries?.length ?? 0;
   const hasMore =
@@ -91,7 +100,7 @@ export default function AdminHistoricoPage() {
       if (total !== null) setTotalCount(total);
       setLastBatchSize(items.length);
     } catch {
-      setErrorMessage('Não foi possível carregar mais sessões.');
+      setErrorMessage('Não deu para carregar mais sessões.');
     } finally {
       setLoadingMore(false);
     }
@@ -120,12 +129,36 @@ export default function AdminHistoricoPage() {
     downloadTextFile(buildHistoryCsv(filteredEntries), `sessoes-${todayLabel}.csv`, 'text/csv;charset=utf-8');
   }
 
-  const emptyMessage =
-    trainees.length === 0 && (historyEntries?.length ?? 0) === 0
-      ? 'Nenhum aluno vinculado ainda. Vincule alunos na aba Alunos para acompanhar o histórico.'
-      : hasMore
-        ? 'Nenhuma sessão com esses filtros nas páginas carregadas. Clique em "Carregar mais sessões" abaixo para buscar registros mais antigos.'
-        : 'Nenhuma sessão com esses filtros.';
+  function clearFilters() {
+    setTraineeFilter('all');
+    setPeriodFilter('all');
+    setStatusFilter('all');
+  }
+
+  const emptyState =
+    historyEntries?.length === 0 ? (
+      <EmptyState
+        icon="history"
+        title="Nenhuma sessão ainda"
+        action={
+          registeredTrainees.length > 0
+            ? { label: 'Enviar um treino', href: newWorkoutHref() }
+            : { label: 'Cadastrar ou convidar aluno', href: '/dashboard/alunos' }
+        }
+      >
+        Os treinos que seus alunos começarem aparecem aqui.
+      </EmptyState>
+    ) : (
+      <EmptyState
+        icon="search"
+        title="Nenhuma sessão com esses filtros"
+        action={{ label: 'Limpar filtros', onClick: clearFilters }}
+      >
+        {hasMore
+          ? 'Pode haver sessões mais antigas ainda não carregadas. Use "Carregar mais" abaixo.'
+          : 'Mude o aluno, o período ou o status.'}
+      </EmptyState>
+    );
 
   return (
     <>
@@ -142,11 +175,10 @@ export default function AdminHistoricoPage() {
                 ? `Exporta as ${filteredEntries.length} sessões filtradas já carregadas na tela`
                 : 'Exportar sessões filtradas em CSV'
             }
-            className="rounded-xl bg-chip px-4 py-2.5 text-sm font-extrabold text-ink disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-chip px-4 min-h-[40px] text-sm font-extrabold text-ink disabled:opacity-50"
           >
-            {hasMore
-              ? `⬇ Exportar CSV (${filteredEntries.length} carreg.)`
-              : '⬇ Exportar CSV'}
+            <NavIcon name="download" />
+            {hasMore ? `Exportar ${filteredEntries.length} carregadas` : 'Exportar CSV'}
           </button>
         }
       />
@@ -200,29 +232,21 @@ export default function AdminHistoricoPage() {
         </div>
 
         {errorMessage && (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-card p-3 text-sm font-semibold text-brand-ink">
-            <span>{errorMessage}</span>
-            <button
-              type="button"
-              onClick={() => setErrorMessage(null)}
-              className="shrink-0 text-xs font-extrabold underline"
-            >
-              fechar
-            </button>
-          </div>
+          <Notice tone="error" onDismiss={() => setErrorMessage(null)}>
+            {errorMessage}
+          </Notice>
         )}
-        {!historyEntries && !errorMessage && <p className="text-muted2">Carregando…</p>}
+        {!historyEntries && hasFailed && (
+          <ErrorState title="Não deu para carregar o histórico" onRetry={loadFirstPage} />
+        )}
+        {!historyEntries && !hasFailed && <LoadingState rowCount={5} />}
 
+        {historyEntries && filteredEntries.length === 0 && emptyState}
         {historyEntries && (
           <>
             {/* Visão em cards no celular: todas as informações visíveis sem cortar colunas */}
             <div className="space-y-2.5 md:hidden">
-              {filteredEntries.length === 0 ? (
-                <div className="rounded-2xl border border-line bg-card px-4 py-8 text-center text-sm text-muted2">
-                  {emptyMessage}
-                </div>
-              ) : (
-                filteredEntries.map((historyEntry) => {
+              {filteredEntries.map((historyEntry) => {
                   const doneCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'DONE').length;
                   const skippedCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'SKIPPED').length;
                   const replacedCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'REPLACED').length;
@@ -234,9 +258,12 @@ export default function AdminHistoricoPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="break-words text-sm font-extrabold text-ink">
+                          <Link
+                            href={traineeProfileHref(historyEntry.user.id)}
+                            className="block break-words text-sm font-extrabold text-ink"
+                          >
                             {historyEntry.user.name}
-                          </p>
+                          </Link>
                           <p className="mt-0.5 text-xs font-bold text-muted2">
                             {formatDateTime(historyEntry.date)}
                           </p>
@@ -257,14 +284,15 @@ export default function AdminHistoricoPage() {
                         <div>
                           {workoutProgram ? (
                             <span
-                              className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${PROGRAM_TYPE_RULES[workoutProgram.type].badgeClassName}`}
+                              className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${PROGRAM_TYPE_RULES[workoutProgram.type].badgeClassName}`}
                             >
                               <span className="truncate">
-                                {PROGRAM_TYPE_RULES[workoutProgram.type].icon} {workoutProgram.name}
+                                <ProgramTypeIcon programType={workoutProgram.type} />
+                                {workoutProgram.name}
                               </span>
                             </span>
                           ) : (
-                            <span className="inline-block rounded-full bg-chip px-2.5 py-0.5 text-[11px] font-bold text-muted2">
+                            <span className="inline-block rounded-full bg-chip px-2.5 py-0.5 text-xs font-bold text-muted2">
                               Avulso
                             </span>
                           )}
@@ -273,29 +301,32 @@ export default function AdminHistoricoPage() {
 
                       <div className="grid grid-cols-3 gap-2 rounded-xl bg-paper px-2.5 py-2 text-center">
                         <div>
-                          <p className="text-[11px] font-bold text-muted2">Feitos</p>
+                          <p className="text-xs font-bold text-muted2">Feitos</p>
                           <p className="text-sm font-extrabold text-done">{doneCount}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] font-bold text-muted2">Pulados</p>
+                          <p className="text-xs font-bold text-muted2">Pulados</p>
                           <p className="text-sm font-extrabold text-skip">{skippedCount}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] font-bold text-muted2">Trocados</p>
+                          <p className="text-xs font-bold text-muted2">Trocados</p>
                           <p className="text-sm font-extrabold text-replace">{replacedCount}</p>
                         </div>
                       </div>
                     </article>
                   );
-                })
-              )}
+                })}
             </div>
 
             {/* Tabela completa em telas médias e desktop */}
-            <div className="hidden overflow-x-auto rounded-2xl border border-line bg-card md:block">
+            <div
+              className={`hidden overflow-x-auto rounded-2xl border border-line bg-card ${
+                filteredEntries.length > 0 ? 'md:block' : ''
+              }`}
+            >
               <table className="w-full min-w-[760px] border-collapse text-sm">
                 <thead>
-                  <tr className="bg-tableHead text-left text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+                  <tr className="bg-tableHead text-left text-xs font-extrabold text-muted2">
                     <th className="px-4 py-3">Data</th>
                     <th className="px-4 py-3">Aluno</th>
                     <th className="px-4 py-3">Treino</th>
@@ -307,13 +338,6 @@ export default function AdminHistoricoPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredEntries.length === 0 && (
-                    <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-muted2">
-                        {emptyMessage}
-                      </td>
-                    </tr>
-                  )}
                   {filteredEntries.map((historyEntry) => {
                     const doneCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'DONE').length;
                     const skippedCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'SKIPPED').length;
@@ -322,12 +346,20 @@ export default function AdminHistoricoPage() {
                     return (
                       <tr key={historyEntry.id} className="border-t border-line font-bold">
                         <td className="whitespace-nowrap px-4 py-3">{formatDateTime(historyEntry.date)}</td>
-                        <td className="px-4 py-3">{historyEntry.user.name}</td>
+                        <td className="px-4 py-3">
+                          <Link
+                            href={traineeProfileHref(historyEntry.user.id)}
+                            className="hover:underline"
+                          >
+                            {historyEntry.user.name}
+                          </Link>
+                        </td>
                         <td className="px-4 py-3">{formatWorkoutDisplayName(historyEntry.workout.name)}</td>
                         <td className="px-4 py-3">
                           {workoutProgram ? (
-                            <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-extrabold ${PROGRAM_TYPE_RULES[workoutProgram.type].badgeClassName}`}>
-                              {PROGRAM_TYPE_RULES[workoutProgram.type].icon} {workoutProgram.name}
+                            <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-extrabold ${PROGRAM_TYPE_RULES[workoutProgram.type].badgeClassName}`}>
+                              <ProgramTypeIcon programType={workoutProgram.type} />
+                                {workoutProgram.name}
                             </span>
                           ) : (
                             <span className="text-xs text-muted2">Avulso</span>
@@ -358,7 +390,7 @@ export default function AdminHistoricoPage() {
                   type="button"
                   onClick={() => void loadMore()}
                   disabled={loadingMore}
-                  className="rounded-xl bg-chip px-5 py-2.5 text-sm font-extrabold text-ink transition active:scale-95 disabled:opacity-50"
+                  className="rounded-xl bg-chip px-5 min-h-[40px] text-sm font-extrabold text-ink transition active:scale-95 disabled:opacity-50"
                 >
                   {loadingMore
                     ? 'Carregando…'

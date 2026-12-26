@@ -56,7 +56,7 @@ export function AdminOverviewTab({
       <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+            <p className="text-xs font-extrabold text-muted2">
               Resumo da academia
             </p>
             <h2 className="font-display text-lg font-extrabold text-ink">
@@ -67,9 +67,9 @@ export function AdminOverviewTab({
             <button
               type="button"
               onClick={onOpenAccounts}
-              className="rounded-xl bg-chip px-3 py-1.5 text-xs font-extrabold text-ink transition hover:bg-chip/80"
+              className="rounded-xl bg-chip px-3 min-h-[40px] text-[13px] font-extrabold text-ink transition hover:bg-chip/80"
             >
-              Gerenciar contas →
+              Gerenciar contas
             </button>
           )}
         </div>
@@ -104,7 +104,7 @@ export function AdminOverviewTab({
 
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-line bg-paper px-3.5 py-3">
-            <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+            <p className="text-xs font-extrabold text-muted2">
               Acompanhamento com personal
             </p>
             <p className="mt-1 font-display text-xl font-extrabold text-ink">
@@ -122,7 +122,7 @@ export function AdminOverviewTab({
           </div>
 
           <div className="rounded-xl border border-line bg-paper px-3.5 py-3">
-            <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+            <p className="text-xs font-extrabold text-muted2">
               Treinos nos últimos 30 dias
             </p>
             <p className="mt-1 font-display text-xl font-extrabold text-ink">
@@ -137,11 +137,11 @@ export function AdminOverviewTab({
           </div>
 
           <div className="rounded-xl border border-line bg-paper px-3.5 py-3">
-            <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+            <p className="text-xs font-extrabold text-muted2">
               Equipe de atendimento
             </p>
             <p className="mt-1 font-display text-xl font-extrabold text-ink">
-              {business.activeReception} portaria · {business.activeAdmins} admin
+              {business.activeReception} recepção · {business.activeAdmins} admin
               {business.activeAdmins === 1 ? '' : 's'}
             </p>
             <p className="mt-0.5 text-xs font-bold text-muted2">
@@ -156,14 +156,14 @@ export function AdminOverviewTab({
         <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+              <p className="text-xs font-extrabold text-muted2">
                 Movimento nos últimos 7 dias
               </p>
               <h2 className="font-display text-lg font-extrabold text-ink">
                 Acessos ao aplicativo por dia
               </h2>
             </div>
-            <div className="flex items-center gap-3 text-[11px] font-bold text-muted2">
+            <div className="flex items-center gap-3 text-xs font-bold text-muted2">
               <span className="flex items-center gap-1">
                 <span className="inline-block h-2.5 w-2.5 rounded-full bg-done" />
                 Entradas
@@ -201,7 +201,7 @@ export function AdminOverviewTab({
                   }
                   className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5 rounded-xl py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
-                  <span className="text-[10px] font-extrabold text-muted2">
+                  <span className="text-xs font-extrabold text-muted2">
                     {total > 0 ? total : ''}
                   </span>
                   <div
@@ -238,7 +238,7 @@ export function AdminOverviewTab({
                     )}
                   </div>
                   <span
-                    className={`text-[11px] font-bold ${
+                    className={`text-xs font-bold ${
                       isSelected ? 'text-brand-ink' : 'text-muted2'
                     }`}
                   >
@@ -265,14 +265,14 @@ export function AdminOverviewTab({
               </div>
             </div>
           ) : (
-            <p className="mt-2 text-center text-[11px] font-semibold text-muted2">
+            <p className="mt-2 text-center text-xs font-semibold text-muted2">
               Toque em um dia para ver o detalhamento de acessos.
             </p>
           )}
         </section>
 
         <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
-          <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+          <p className="text-xs font-extrabold text-muted2">
             Proteção das contas (últimas 24h)
           </p>
           <h2 className="mb-3 font-display text-lg font-extrabold text-ink">
@@ -313,7 +313,7 @@ export function AdminOverviewTab({
 
           {overview.scope === 'platform' && security.topSuspiciousIps24h.length > 0 && (
             <div className="mt-4 space-y-2 border-t border-line pt-3">
-              <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
+              <p className="text-xs font-extrabold text-muted2">
                 IPs com eventos de alerta (24h)
               </p>
               {security.topSuspiciousIps24h.map((item) => (
@@ -325,7 +325,7 @@ export function AdminOverviewTab({
                     {item.ip}
                   </span>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="rounded-full bg-skip-bg px-2 py-0.5 text-[11px] font-extrabold text-skip">
+                    <span className="rounded-full bg-skip-bg px-2 py-0.5 text-xs font-extrabold text-skip">
                       {item.count} alerta{item.count > 1 ? 's' : ''}
                     </span>
                     <button
@@ -333,7 +333,7 @@ export function AdminOverviewTab({
                       onClick={() => onInspectIp(item.ip)}
                       className="text-xs font-extrabold text-brand-ink hover:underline"
                     >
-                      Ver auditoria →
+                      Ver auditoria
                     </button>
                   </div>
                 </div>
@@ -353,7 +353,6 @@ export function AdminOverviewTab({
                 : 'bg-skip-bg text-skip'
             }`}
           >
-            {business.systemHealth.status === 'healthy' ? '● ' : '⚠ '}
             {business.systemHealth.label}
           </span>
           <p className="min-w-0 text-xs font-semibold text-muted2">
@@ -364,9 +363,9 @@ export function AdminOverviewTab({
           <button
             type="button"
             onClick={onOpenTechnicalHealth}
-            className="shrink-0 text-xs font-extrabold text-brand-ink hover:underline"
+            className="min-h-[44px] shrink-0 text-[13px] font-extrabold text-brand-ink hover:underline"
           >
-            Ver saúde técnica →
+            Ver saúde técnica
           </button>
         )}
       </section>
@@ -395,7 +394,7 @@ function BusinessKpiCard({
           : 'text-ink';
   return (
     <div className="rounded-xl border border-line bg-paper p-3.5 sm:p-4">
-      <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+      <p className="text-xs font-extrabold text-muted2">
         {label}
       </p>
       <p className={`mt-1.5 font-display text-[28px] font-extrabold leading-none sm:text-[32px] ${toneClass}`}>
@@ -428,7 +427,7 @@ function MetricTile({
       <p className={`font-display text-xl font-extrabold ${toneClass}`}>
         {value}
       </p>
-      <p className="mt-0.5 text-[11px] font-bold text-muted2">{label}</p>
+      <p className="mt-0.5 text-xs font-bold text-muted2">{label}</p>
     </div>
   );
 }

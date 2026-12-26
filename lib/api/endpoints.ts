@@ -91,20 +91,6 @@ export const usersApi = {
     limpar('users:');
     return created;
   },
-  /** Alias mantido para compatibilidade. */
-  createTrainee: async (payload: {
-    name: string;
-    cpf: string;
-    password: string;
-    username?: string;
-  }) => {
-    const created = await api.post<UserSummary>('/users', {
-      ...payload,
-      role: 'TRAINEE',
-    });
-    limpar('users:');
-    return created;
-  },
   /** ADMIN | RECEPTION | PERSONAL — importa alunos em lote via CSV (`nome;cpf;apelido?;senha?`). */
   importCsv: async (csv: string) => {
     const result = await api.post<import('../types').ImportTraineesCsvResult>(
@@ -283,10 +269,15 @@ export const workoutsApi = {
     api.patch<{ ok: boolean }>(`/workouts/${workoutId}/exercises/reorder`, { items }),
 };
 
-function historyQueryString(opts?: { limit?: number; offset?: number }): string {
+function historyQueryString(opts?: {
+  limit?: number;
+  offset?: number;
+  userId?: string;
+}): string {
   const params = new URLSearchParams();
   if (opts?.limit !== undefined) params.set('limit', String(opts.limit));
   if (opts?.offset !== undefined) params.set('offset', String(opts.offset));
+  if (opts?.userId) params.set('userId', opts.userId);
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }
@@ -303,7 +294,8 @@ export const workoutLogsApi = {
     api.patch<CompletedWorkoutLog>(`/workout-logs/${logId}/complete`),
   history: (opts?: { limit?: number; offset?: number }) =>
     api.get<HistoryEntry[]>(`/workout-logs/history${historyQueryString(opts)}`),
-  historyPage: async (opts?: { limit?: number; offset?: number }) => {
+  /** Sem `userId` = sessões de todos os alunos; com `userId` = só daquele aluno. */
+  historyPage: async (opts?: { limit?: number; offset?: number; userId?: string }) => {
     const { data, total } = await api.getWithTotal<HistoryEntry[]>(
       `/workout-logs/history${historyQueryString(opts)}`,
     );

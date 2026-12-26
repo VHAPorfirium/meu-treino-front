@@ -1,11 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { equipamentoExercicio, nomeExercicio } from '@/lib/exercicios/modo';
 import Image from 'next/image';
 import type { AlternativeExercise } from '@/lib/types';
 import { exercisesApi } from '@/lib/api/endpoints';
 import { triggerHaptic } from '@/lib/haptics';
+import { useModalDismiss } from '@/lib/navigation/use-modal-dismiss';
+import { useAsyncData } from '@/lib/hooks/use-async-data';
+import { AsyncContent } from '@/components/ui/async-content';
+import { EmptyState } from '@/components/ui/screen-states';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const STRIPE =
   'repeating-linear-gradient(135deg,rgb(var(--color-chip)) 0 6px,rgb(var(--color-line)) 6px 12px)';
@@ -21,23 +26,9 @@ export function AlternativesModal({
   onPick: (alt: AlternativeExercise) => void;
   onClose: () => void;
 }) {
-  const [alts, setAlts] = useState<AlternativeExercise[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    exercisesApi
-      .alternatives(exerciseId)
-      .then(setAlts)
-      .catch(() => setError('Não foi possível carregar alternativas'));
-  }, [exerciseId]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  const loadAlternatives = useCallback(() => exercisesApi.alternatives(exerciseId), [exerciseId]);
+  const alternatives = useAsyncData(loadAlternatives);
+  useModalDismiss(onClose);
 
   return (
     <div
@@ -72,25 +63,19 @@ export function AlternativesModal({
               triggerHaptic('light');
               onClose();
             }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip text-sm font-bold text-muted2"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-chip text-muted"
           >
-            ✕
+            <NavIcon name="close" />
           </button>
         </div>
 
-        {error && <p className="text-sm font-semibold text-brand-ink py-4 text-center">{error}</p>}
-        {!alts && !error && (
-          <p className="py-12 text-center text-sm font-semibold text-muted2">Buscando alternativas compatíveis…</p>
-        )}
-        {alts && alts.length === 0 && (
-          <div className="py-10 text-center text-muted2">
-            <p className="text-3xl">🔍</p>
-            <p className="mt-2 text-sm font-semibold">Sem alternativas diretas cadastradas.</p>
-          </div>
-        )}
-
         <div className="overflow-y-auto space-y-2.5 pr-0.5">
-          {alts?.map((alt) => (
+          <AsyncContent resource={alternatives} errorTitle="Não deu para carregar as alternativas">
+            {(loadedAlternatives) => loadedAlternatives.length === 0 ? (
+              <EmptyState icon="search" title="Nenhuma alternativa para este exercício">
+                Se não der para fazer, pule o exercício e conte o motivo ao seu personal.
+              </EmptyState>
+            ) : loadedAlternatives.map((alt) => (
             <button
               key={alt.id}
               onClick={() => {
@@ -122,11 +107,12 @@ export function AlternativesModal({
                   {equipamentoExercicio(alt)}
                 </p>
               </div>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-replace-bg text-sm font-bold text-replace">
-                ⇄
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-replace-bg text-replace">
+                <NavIcon name="switch" />
               </span>
             </button>
           ))}
+          </AsyncContent>
         </div>
       </div>
     </div>

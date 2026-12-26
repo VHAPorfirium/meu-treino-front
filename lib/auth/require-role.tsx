@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import type { Role } from '../types';
 import { useAuth } from './auth-context';
 import { roleHome } from './storage';
+import { AppLoading } from '@/components/layout/app-loading';
 
 // Guard client-side: garante que o usuário tem o papel esperado.
 // A autorização real é enforçada pelo backend; aqui é só UX de navegação.
@@ -27,11 +28,7 @@ export function RequireRole({
   }, [user, loading, role, router]);
 
   if (loading || !user || user.mustChangePassword || user.role !== role) {
-    return (
-      <div className="app-shell items-center justify-center">
-        <p className="text-muted2">Carregando…</p>
-      </div>
-    );
+    return <AppLoading />;
   }
   return <>{children}</>;
 }

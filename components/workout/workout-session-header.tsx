@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { triggerHaptic } from '@/lib/haptics';
+import { BackButton } from '@/components/navigation/back-button';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 /** "18:42" ou "1:05:12" a partir de segundos. */
 function formatElapsedTime(totalSeconds: number): string {
@@ -39,16 +39,9 @@ export function WorkoutSessionHeader({
   return (
     <header className="safe-top sticky top-0 z-20 w-full border-b border-line bg-paper/95 px-4 pb-3 backdrop-blur sm:px-5">
       <div className="flex items-center gap-3">
-        <Link
-          href="/treino"
-          onClick={() => triggerHaptic('light')}
-          aria-label="Voltar para o início"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-chip text-lg font-extrabold text-ink"
-        >
-          ←
-        </Link>
+        <BackButton fallbackHref="/treino" />
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted2">
+          <p className="text-[13px] font-semibold text-muted">
             {sessionStartedAt ? 'Treino em andamento' : 'Treino'}
           </p>
           <h1 className="truncate font-display text-[20px] font-extrabold leading-tight text-ink">
@@ -56,8 +49,9 @@ export function WorkoutSessionHeader({
           </h1>
         </div>
         {sessionStartedAt && (
-          <span className="shrink-0 rounded-full bg-chip px-3 py-1.5 font-display text-sm font-extrabold tabular-nums text-ink">
-            ⏱ {formatElapsedTime(elapsedSeconds)}
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-chip px-3 py-1.5 font-display text-sm font-extrabold tabular-nums text-ink">
+            <NavIcon name="timer" className="h-3.5 w-3.5" />
+            {formatElapsedTime(elapsedSeconds)}
           </span>
         )}
       </div>

@@ -19,6 +19,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import type { ExerciseMode, WorkoutExerciseItem } from '@/lib/types';
 import { descrevePrescricao, nomeExercicio } from '@/lib/exercicios/modo';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 /**
  * E1 + E2 — lista de exercícios do treino: arrastar pra reordenar, editar inline
@@ -147,7 +148,7 @@ function Row({
       );
       setEditing(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível salvar');
+      setError(e instanceof Error ? e.message : 'Não deu para salvar');
     } finally {
       setBusy(false);
     }
@@ -159,7 +160,7 @@ function Row({
     try {
       await onRemove(item.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível remover');
+      setError(e instanceof Error ? e.message : 'Não deu para remover');
       setConfirmRemove(false);
       setBusy(false);
     }
@@ -182,7 +183,7 @@ function Row({
             {...attributes}
             {...listeners}
           >
-            ⋮⋮
+            <NavIcon name="grip" className="h-5 w-5" />
           </button>
           <span className="w-5 shrink-0 text-center font-extrabold text-muted2">{item.order}</span>
           <span className="min-w-0 flex-1 break-words font-semibold leading-snug text-ink2 sm:truncate">
@@ -203,7 +204,7 @@ function Row({
                   setConfirmRemove(false);
                   setEditing(true);
                 }}
-                className="rounded-lg bg-chip px-2.5 py-1 text-xs font-bold text-ink"
+                className="rounded-lg bg-chip px-2.5 min-h-[40px] text-[13px] font-bold text-ink"
               >
                 Editar
               </button>
@@ -212,9 +213,9 @@ function Row({
                 onClick={() => setConfirmRemove((v) => !v)}
                 disabled={busy}
                 aria-label="Remover exercício"
-                className="rounded-lg bg-chip px-2.5 py-1 text-xs font-bold text-brand-ink disabled:opacity-50"
+                className="rounded-lg bg-chip px-2.5 min-h-[40px] text-[13px] font-bold text-brand-ink disabled:opacity-50"
               >
-                ✕
+                <NavIcon name="close" />
               </button>
             </div>
           </div>
@@ -231,7 +232,7 @@ function Row({
               type="button"
               disabled={busy}
               onClick={() => setConfirmRemove(false)}
-              className="rounded-lg border border-line px-2.5 py-1 text-xs font-extrabold text-muted"
+              className="rounded-lg border border-line px-2.5 min-h-[40px] text-[13px] font-extrabold text-muted"
             >
               Cancelar
             </button>
@@ -239,7 +240,7 @@ function Row({
               type="button"
               disabled={busy}
               onClick={() => void executeRemove()}
-              className="rounded-lg bg-brand px-3 py-1 text-xs font-extrabold text-white disabled:opacity-50"
+              className="rounded-lg bg-brand px-3 min-h-[40px] text-[13px] font-extrabold text-white disabled:opacity-50"
             >
               {busy ? '…' : 'Remover'}
             </button>
@@ -268,7 +269,7 @@ function Row({
             <button
               type="button"
               onClick={() => setMode((m) => (m === 'TIME' ? 'REPS' : 'TIME'))}
-              className="text-[11px] font-bold text-muted2 underline"
+              className="text-xs font-bold text-muted2 underline"
             >
               {mode === 'TIME' ? 'medir por séries e repetições' : 'medir por tempo'}
             </button>
@@ -276,7 +277,7 @@ function Row({
               <button
                 type="button"
                 onClick={cancelEdit}
-                className="rounded-lg border-2 border-ink px-3 py-1.5 text-xs font-extrabold"
+                className="rounded-lg border-2 border-ink px-3 min-h-[40px] text-[13px] font-extrabold"
               >
                 Cancelar
               </button>
@@ -284,7 +285,7 @@ function Row({
                 type="button"
                 onClick={save}
                 disabled={busy}
-                className="rounded-lg bg-brand px-3 py-1.5 text-xs font-extrabold text-white disabled:opacity-50"
+                className="rounded-lg bg-brand px-3 min-h-[40px] text-[13px] font-extrabold text-white disabled:opacity-50"
               >
                 {busy ? '…' : 'Salvar'}
               </button>
@@ -311,7 +312,7 @@ function Field({
   text?: boolean;
 }) {
   return (
-    <label className="min-w-0 text-[10px] font-extrabold uppercase tracking-wide text-muted2">
+    <label className="min-w-0 text-xs font-extrabold text-muted2">
       {label}
       <input
         inputMode={text ? 'text' : 'numeric'}

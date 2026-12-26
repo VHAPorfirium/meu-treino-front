@@ -1,24 +1,10 @@
 import type { ReactNode } from 'react';
 
-/** Título de seção, com opção de preservar a caixa original em nomes escolhidos pelo usuário. */
-export function SectionTitle({
-  children,
-  action,
-  preserveCase = false,
-}: {
-  children: ReactNode;
-  action?: ReactNode;
-  preserveCase?: boolean;
-}) {
+/** Título de seção: o mesmo tamanho e peso em todas as telas do aluno. */
+export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mx-0.5 mb-2 mt-1 flex items-baseline justify-between gap-2">
-      <p
-        className={`text-[11.5px] font-extrabold text-muted2 ${
-          preserveCase ? 'tracking-normal' : 'uppercase tracking-wider'
-        }`}
-      >
-        {children}
-      </p>
+    <div className="mx-0.5 mb-2 mt-1 flex items-baseline justify-between gap-3">
+      <h2 className="min-w-0 text-base font-extrabold text-ink">{children}</h2>
       {action}
     </div>
   );

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { RequireRole } from '@/lib/auth/require-role';
 import { BottomNav } from '@/components/layout/bottom-nav';
 import type { NavIconName } from '@/components/ui/nav-icons';
+import { CurrentTrainerProvider } from '@/lib/trainee/current-trainer';
 
 const TRAINEE_NAVIGATION_ITEMS: {
   href: string;
@@ -27,7 +28,9 @@ export default function TraineeLayout({ children }: { children: ReactNode }) {
   return (
     <RequireRole role="TRAINEE">
       <div className="app-shell">
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className="min-w-0 flex-1">
+          <CurrentTrainerProvider>{children}</CurrentTrainerProvider>
+        </main>
         {!isInWorkoutSession && <BottomNav items={TRAINEE_NAVIGATION_ITEMS} />}
       </div>
     </RequireRole>

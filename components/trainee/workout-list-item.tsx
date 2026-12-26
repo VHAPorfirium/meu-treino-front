@@ -24,8 +24,8 @@ export function WorkoutListItem({
         {letter}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14.5px] font-extrabold text-ink">{title}</span>
-        {subtitle && <span className="block truncate text-xs font-bold text-muted2">{subtitle}</span>}
+        <span className="block truncate text-[15px] font-extrabold text-ink">{title}</span>
+        {subtitle && <span className="block truncate text-[13px] font-semibold text-muted">{subtitle}</span>}
       </span>
       {badge}
     </Link>
@@ -45,7 +45,7 @@ export type PillTone = keyof typeof PILL_STYLES;
 
 export function Pill({ tone = 'neutral', children }: { tone?: PillTone; children: ReactNode }) {
   return (
-    <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-extrabold ${PILL_STYLES[tone]}`}>
+    <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-extrabold ${PILL_STYLES[tone]}`}>
       {children}
     </span>
   );

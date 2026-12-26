@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formataDuracao, nomeExercicio } from '@/lib/exercicios/modo';
 import type { HistoryEntry } from '@/lib/types';
 import { workoutLogsApi } from '@/lib/api/endpoints';
@@ -16,6 +15,8 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { SectionTitle } from '@/components/trainee/section-title';
 import { StatTile } from '@/components/trainee/stat-tile';
 import { Pill } from '@/components/trainee/workout-list-item';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/screen-states';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const WEEKDAY_INITIALS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 const HISTORY_PAGE_SIZE = 100;
@@ -42,14 +43,16 @@ export default function HistoricoPage() {
   const [totalCount, setTotalCount] = useState<number | null>(null);
   const [lastBatchSize, setLastBatchSize] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [hasLoadMoreFailed, setHasLoadMoreFailed] = useState(false);
   const [displayedMonth, setDisplayedMonth] = useState(() => {
     const today = new Date();
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
   const [expandedEntryId, setExpandedEntryId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadFirstPage = useCallback(() => {
+    setHasFailed(false);
     workoutLogsApi
       .myHistoryPage({ limit: HISTORY_PAGE_SIZE, offset: 0 })
       .then(({ items, total }) => {
@@ -57,8 +60,10 @@ export default function HistoricoPage() {
         setTotalCount(total);
         setLastBatchSize(items.length);
       })
-      .catch(() => setErrorMessage('Não foi possível carregar o histórico.'));
+      .catch(() => setHasFailed(true));
   }, []);
+
+  useEffect(loadFirstPage, [loadFirstPage]);
 
   const loadedCount = historyEntries?.length ?? 0;
   const hasMore =
@@ -68,6 +73,7 @@ export default function HistoricoPage() {
   async function loadMore() {
     if (loadingMore || !historyEntries) return;
     setLoadingMore(true);
+    setHasLoadMoreFailed(false);
     try {
       const { items, total } = await workoutLogsApi.myHistoryPage({
         limit: HISTORY_PAGE_SIZE,
@@ -77,7 +83,7 @@ export default function HistoricoPage() {
       if (total !== null) setTotalCount(total);
       setLastBatchSize(items.length);
     } catch {
-      setErrorMessage('Não foi possível carregar sessões mais antigas.');
+      setHasLoadMoreFailed(true);
     } finally {
       setLoadingMore(false);
     }
@@ -118,15 +124,18 @@ export default function HistoricoPage() {
 
   return (
     <>
-      <AppHeader eyebrow="Seu histórico" title={monthTitle.charAt(0).toUpperCase() + monthTitle.slice(1)} />
-      <div className="space-y-3.5 p-5 pb-28">
-        <Link href="/treino/meus" className="inline-block text-xs font-extrabold text-muted2">
-          ← Treinos
-        </Link>
+      <AppHeader title="Seu histórico" backFallbackHref="/treino/meus" />
+      <div className="space-y-3.5 p-4 pb-28">
+        {!historyEntries && hasFailed && (
+          <ErrorState title="Não deu para carregar seu histórico" onRetry={loadFirstPage} />
+        )}
+        {!historyEntries && !hasFailed && <LoadingState rowCount={5} />}
 
+        {historyEntries && (
+          <>
         <div className="grid grid-cols-3 gap-2">
           <StatTile value={completedEntriesOfMonth.length} label="treinos no mês" />
-          <StatTile value={`🔥 ${countCurrentStreak(completedDayKeys)}`} label="dias seguidos" />
+          <StatTile value={countCurrentStreak(completedDayKeys)} label="dias seguidos" />
           <StatTile value={doneExercisesOfMonth} label="exercícios feitos" />
         </div>
 
@@ -136,19 +145,19 @@ export default function HistoricoPage() {
               type="button"
               onClick={() => changeMonth(-1)}
               aria-label="Mês anterior"
-              className="h-8 w-8 rounded-lg bg-chip font-extrabold text-ink"
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-chip text-ink"
             >
-              ‹
+              <NavIcon name="chevron-left" className="h-5 w-5" />
             </button>
-            <p className="text-sm font-extrabold capitalize text-ink">{monthTitle}</p>
+            <p className="text-base font-extrabold text-ink first-letter:uppercase">{monthTitle}</p>
             <button
               type="button"
               onClick={() => changeMonth(1)}
               disabled={isCurrentMonth}
               aria-label="Próximo mês"
-              className="h-8 w-8 rounded-lg bg-chip font-extrabold text-ink disabled:opacity-30"
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-chip text-ink disabled:opacity-30"
             >
-              ›
+              <NavIcon name="chevron-right" className="h-5 w-5" />
             </button>
           </div>
           <MonthCalendar
@@ -156,21 +165,24 @@ export default function HistoricoPage() {
             completedDayKeys={completedDayKeys}
             openDayKeys={openDayKeys}
           />
-          <p className="mt-2.5 text-xs font-bold text-muted2">
-            <span className="text-done">■</span> completo &nbsp; <span className="text-done/40">■</span> em aberto
-          </p>
+          <div className="mt-3 flex gap-4 text-[13px] font-semibold text-muted">
+            <span className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded bg-done" /> Completo
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded bg-done-bg" /> Em aberto
+            </span>
+          </div>
         </div>
 
         <section>
           <SectionTitle>Sessões</SectionTitle>
-          {errorMessage && <p className="py-8 text-center text-brand-ink">{errorMessage}</p>}
-          {!historyEntries && !errorMessage && <p className="py-8 text-center text-muted2">Carregando…</p>}
-          {historyEntries && entriesOfMonth.length === 0 && (
-            <p className="py-6 text-center text-sm font-semibold text-muted2">
+          {entriesOfMonth.length === 0 && (
+            <EmptyState icon="history" title="Nenhum treino neste mês">
               {hasMore
-                ? 'Nenhum treino carregado neste mês. Carregue sessões mais antigas abaixo.'
-                : 'Nenhum treino neste mês.'}
-            </p>
+                ? 'Pode haver treinos ainda não carregados. Use o botão abaixo para buscar.'
+                : 'Os treinos que você finalizar aparecem aqui.'}
+            </EmptyState>
           )}
           <div className="space-y-2">
             {entriesOfMonth.map((historyEntry) => (
@@ -184,6 +196,11 @@ export default function HistoricoPage() {
               />
             ))}
           </div>
+          {hasLoadMoreFailed && (
+            <p role="alert" className="mt-3 text-center text-sm font-semibold text-skip">
+              Não deu para carregar sessões mais antigas. Tente de novo.
+            </p>
+          )}
           {hasMore && (
             <div className="mt-3 flex justify-center">
               <button
@@ -201,6 +218,8 @@ export default function HistoricoPage() {
             </div>
           )}
         </section>
+          </>
+        )}
       </div>
     </>
   );
@@ -222,7 +241,7 @@ function MonthCalendar({
   return (
     <div className="grid grid-cols-7 gap-1.5 text-center">
       {WEEKDAY_INITIALS.map((weekdayInitial, weekdayIndex) => (
-        <span key={weekdayIndex} className="text-[10.5px] font-extrabold text-muted2">
+        <span key={weekdayIndex} className="text-xs font-extrabold text-muted2">
           {weekdayInitial}
         </span>
       ))}
@@ -287,12 +306,12 @@ function HistoryEntryCard({
       <button type="button" onClick={onToggle} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
         <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-chip leading-none">
           <span className="font-display text-[15px] font-extrabold text-ink">{entryDate.getDate()}</span>
-          <span className="text-[9px] font-extrabold uppercase text-muted2">
+          <span className="text-xs font-extrabold text-muted2">
             {shortWeekdayLabel(entryDate.getDay())}
           </span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14.5px] font-extrabold text-ink">{historyEntry.workout.name}</span>
+          <span className="block truncate text-[15px] font-extrabold text-ink">{historyEntry.workout.name}</span>
           <span className="block truncate text-xs font-bold text-muted2">
             {historyEntry.completed ? summaryParts.join(' · ') : 'Em aberto'}
           </span>
@@ -308,7 +327,7 @@ function HistoryEntryCard({
             <div key={exerciseLog.id} className="flex items-center justify-between gap-2 text-sm">
               <span className="min-w-0 flex-1 truncate text-ink2">
                 {exerciseLog.status === 'REPLACED' && exerciseLog.actualExercise
-                  ? `${nomeExercicio(exerciseLog.workoutExercise.exercise)} → ${nomeExercicio(exerciseLog.actualExercise)}`
+                  ? `${nomeExercicio(exerciseLog.workoutExercise.exercise)}, trocado por ${nomeExercicio(exerciseLog.actualExercise)}`
                   : nomeExercicio(exerciseLog.workoutExercise.exercise)}
                 {exerciseLog.totalSeconds ? (
                   <span className="font-bold text-muted2"> · {formataDuracao(exerciseLog.totalSeconds)}</span>

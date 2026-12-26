@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { triggerHaptic } from '@/lib/haptics';
+import { useModalDismiss } from '@/lib/navigation/use-modal-dismiss';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const REASONS = [
   'Senti dor / desconforto',
@@ -22,13 +24,7 @@ export function SkipModal({
 }) {
   const [note, setNote] = useState('');
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useModalDismiss(onClose);
 
   return (
     <div
@@ -49,8 +45,8 @@ export function SkipModal({
 
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-skip-bg text-xl font-extrabold text-skip">
-              ✕
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-skip-bg text-skip">
+              <NavIcon name="close" className="h-5 w-5" strokeWidth={2.5} />
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-[22px] font-extrabold leading-tight tracking-tight">
@@ -68,9 +64,9 @@ export function SkipModal({
               triggerHaptic('light');
               onClose();
             }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip text-sm font-bold text-muted2"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-chip text-muted"
           >
-            ✕
+            <NavIcon name="close" />
           </button>
         </div>
 
