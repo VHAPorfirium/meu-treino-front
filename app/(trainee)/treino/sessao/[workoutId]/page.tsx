@@ -31,9 +31,9 @@ import { useCurrentProgram } from '@/lib/programs/use-current-program';
 import { ResumeSessionCard } from '@/components/workout/resume-session-card';
 import { WorkoutSessionHeader } from '@/components/workout/workout-session-header';
 import { WorkoutStepBar } from '@/components/workout/workout-step-bar';
+import { StartWorkoutAction } from '@/components/workout/start-workout-action';
 import { nomeExercicio } from '@/lib/exercicios/modo';
 import { summarizeWorkoutProgress } from '@/lib/workout/set-progress';
-import { canStartWorkout } from '@/lib/workout/empty-workout-guard';
 import { saveReturnPoint, takeReturnPoint } from '@/lib/navigation/return-point';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/screen-states';
 import { NavIcon } from '@/components/ui/nav-icons';
@@ -471,24 +471,13 @@ export default function WorkoutSessionPage() {
         )}
 
         {/* só oferece começar quando o servidor diz que ainda não começou e há exercícios */}
-        {workout && data?.status === 'nao_iniciado' && (() => {
-          const startCheck = canStartWorkout(workout.exercises.length);
-          if (!startCheck.allowed) {
-            return (
-              <div className="space-y-3 rounded-2xl border border-line bg-card p-4 text-center">
-                <p className="text-sm font-bold text-brand-ink">{startCheck.reason}</p>
-                <Button className="w-full py-4 text-[17px]" disabled>
-                  Iniciar treino
-                </Button>
-              </div>
-            );
-          }
-          return (
-            <Button className="w-full py-4 text-[17px]" disabled={busy} onClick={start}>
-              {busy ? 'Iniciando…' : 'Iniciar treino'}
-            </Button>
-          );
-        })()}
+        {workout && data?.status === 'nao_iniciado' && (
+          <StartWorkoutAction
+            exerciseCount={workout.exercises.length}
+            isStarting={busy}
+            onStart={start}
+          />
+        )}
 
         {/* espera o rascunho: o card lê o que foi digitado só ao montar (E13) */}
         {rascunhoPronto &&

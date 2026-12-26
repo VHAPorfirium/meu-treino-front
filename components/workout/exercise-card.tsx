@@ -496,7 +496,7 @@ export function ExerciseCard({
           variant="done"
           active={status === 'DONE'}
           disabled={disabled || saving}
-          className="flex-1 gap-1.5 whitespace-nowrap px-1.5 py-3 text-sm font-extrabold"
+          className="flex-1 gap-1.5 whitespace-nowrap px-1.5 py-3 text-sm font-extrabold max-[359px]:!px-1"
           onClick={handlePrimaryAction}
         >
           <NavIcon name="check" className="h-4 w-4 shrink-0" strokeWidth={3} />
@@ -508,7 +508,7 @@ export function ExerciseCard({
           variant="skip"
           active={status === 'SKIPPED'}
           disabled={disabled || saving}
-          className="flex-1 gap-1.5 whitespace-nowrap px-1.5 py-3 text-sm font-extrabold"
+          className="flex-1 gap-1.5 whitespace-nowrap px-1.5 py-3 text-sm font-extrabold max-[359px]:!px-1"
           onClick={() => {
             unlockAudio();
             triggerHaptic('light');
@@ -521,7 +521,7 @@ export function ExerciseCard({
           variant="replace"
           active={status === 'REPLACED'}
           disabled={disabled || saving}
-          className="flex-1 gap-1.5 whitespace-nowrap px-1.5 py-3 text-sm font-extrabold"
+          className="flex-1 gap-1.5 whitespace-nowrap px-1.5 py-3 text-sm font-extrabold max-[359px]:!px-1"
           onClick={() => {
             unlockAudio();
             triggerHaptic('light');
