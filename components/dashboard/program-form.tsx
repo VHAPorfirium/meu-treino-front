@@ -12,6 +12,7 @@ import {
 } from './selectable-chip-list';
 import { canApplyProgramWorkouts } from '@/lib/workout/empty-workout-guard';
 import type { AsyncResource } from '@/lib/hooks/use-async-data';
+import { newWorkoutHref } from '@/lib/navigation/dashboard-links';
 
 const INPUT_CLASS_NAME =
   'w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-base font-medium text-ink placeholder:text-muted2 focus:border-brand focus:outline-none';
@@ -20,11 +21,14 @@ const INPUT_CLASS_NAME =
 export function ProgramForm({
   workoutOptions: loadedWorkoutOptions,
   traineeOptions,
+  suggestedTraineeId,
   onSubmit,
   onCancel,
 }: {
   workoutOptions: AsyncResource<SelectableChipOption[]>;
   traineeOptions: AsyncResource<SelectableChipOption[]>;
+  /** Aluno que já vem marcado, quando a pessoa veio da ficha dele. */
+  suggestedTraineeId: string;
   onSubmit: (payload: CreateProgramPayload) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -34,7 +38,9 @@ export function ProgramForm({
   const [selectedProgramType, setSelectedProgramType] = useState<ProgramType>('CONTINUOUS');
   const [durationValue, setDurationValue] = useState('');
   const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<Set<string>>(new Set());
-  const [selectedTraineeIds, setSelectedTraineeIds] = useState<Set<string>>(new Set());
+  const [selectedTraineeIds, setSelectedTraineeIds] = useState<Set<string>>(
+    new Set(suggestedTraineeId ? [suggestedTraineeId] : []),
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [validationMessage, setValidationMessage] = useState<string | null>(null);
 
@@ -141,7 +147,8 @@ export function ProgramForm({
         onRetry={retryWhenFailed(loadedWorkoutOptions)}
         selectedIds={selectedWorkoutIds}
         onToggle={(workoutId) => setSelectedWorkoutIds((current) => toggleIdInSet(current, workoutId))}
-        emptyMessage="Crie os treinos primeiro na aba Treinos."
+        emptyMessage="Nenhum treino criado ainda"
+        emptyAction={{ label: 'Montar um treino', href: newWorkoutHref() }}
       />
 
       <SelectableChipList
@@ -150,7 +157,8 @@ export function ProgramForm({
         onRetry={retryWhenFailed(traineeOptions)}
         selectedIds={selectedTraineeIds}
         onToggle={(traineeId) => setSelectedTraineeIds((current) => toggleIdInSet(current, traineeId))}
-        emptyMessage="Você ainda não tem alunos. Cadastre ou convide na aba Alunos."
+        emptyMessage="Você ainda não tem alunos"
+        emptyAction={{ label: 'Cadastrar ou convidar', href: '/dashboard/alunos' }}
       />
       <p className="text-xs font-semibold text-muted2">
         Quem já estiver em outro programa sai dele e entra neste. Os treinos escolhidos aparecem

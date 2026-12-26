@@ -1,6 +1,7 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
+import Link from 'next/link';
 import type { CreateProgramPayload, ProgramType, TrainingProgram } from '@/lib/types';
 import { programsApi, usersApi, workoutsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
@@ -21,6 +22,7 @@ import { useQueryState } from '@/lib/navigation/use-query-state';
 import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/screen-states';
 import { NavIcon } from '@/components/ui/nav-icons';
 import { AppLoading } from '@/components/layout/app-loading';
+import { traineeProfileHref } from '@/lib/navigation/dashboard-links';
 
 function describeErrorMessage(error: unknown, fallbackMessage: string) {
   return error instanceof ApiError ? error.message : fallbackMessage;
@@ -64,37 +66,26 @@ function ProgramasContent() {
   const { data: programs, reload: refreshPrograms } = loadedPrograms;
   const { getQuery, setQuery } = useQueryState();
   const expandedProgramId = getQuery('programa');
-  const [expandedProgram, setExpandedProgram] = useState<TrainingProgram | null>(null);
+  const loadedExpandedProgram = useAsyncData(
+    useCallback(
+      () => (expandedProgramId ? programsApi.get(expandedProgramId) : Promise.resolve(null)),
+      [expandedProgramId],
+    ),
+  );
+  const expandedProgram =
+    loadedExpandedProgram.data?.id === expandedProgramId ? loadedExpandedProgram.data : null;
   const [isCreatingProgram, setIsCreatingProgram] = useState(false);
   const workoutOptions = useAsyncData(loadWorkoutOptions);
   const traineeOptions = useAsyncData(loadTraineeOptions);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<ProgramType | 'ALL'>('ALL');
 
-  useEffect(() => {
-    setExpandedProgram(null);
-    if (!expandedProgramId) return;
-    let isStale = false;
-    programsApi
-      .get(expandedProgramId)
-      .then((loadedProgram) => !isStale && setExpandedProgram(loadedProgram))
-      .catch(
-        (error) =>
-          !isStale &&
-          setErrorMessage(describeErrorMessage(error, 'Não foi possível abrir o programa')),
-      );
-    return () => {
-      isStale = true;
-    };
-  }, [expandedProgramId]);
+  // aluno para quem a pessoa está escolhendo um programa (veio da ficha dele)
+  const suggestedTraineeId = getQuery('para');
+  const suggestedTrainee = traineeOptions.data?.find(({ id }) => id === suggestedTraineeId);
 
-  async function reloadAfterChange(programId: string) {
-    const [updatedProgram] = await Promise.all([
-      programsApi.get(programId),
-      refreshPrograms(),
-      workoutOptions.reload(),
-    ]);
-    setExpandedProgram(updatedProgram);
+  async function reloadAfterChange() {
+    await Promise.all([loadedExpandedProgram.reload(), refreshPrograms(), workoutOptions.reload()]);
   }
 
   async function createProgram(payload: CreateProgramPayload) {
@@ -134,10 +125,37 @@ function ProgramasContent() {
           </Notice>
         )}
 
+        {suggestedTrainee && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-card px-4 py-3">
+            <p className="min-w-[200px] flex-1 text-sm font-semibold text-ink">
+              Escolha um programa para {suggestedTrainee.label}. O nome já vem marcado.
+            </p>
+            <Link
+              href={traineeProfileHref(suggestedTrainee.id)}
+              className="inline-flex min-h-[40px] items-center rounded-xl bg-chip px-3.5 text-[13px] font-extrabold text-ink"
+            >
+              Voltar para a ficha
+            </Link>
+          </div>
+        )}
+
+        {loadedExpandedProgram.hasFailed && (
+          <ErrorState
+            title="Não deu para abrir este programa"
+            message="Ele pode ter sido excluído, ou a conexão caiu."
+            onRetry={() => void loadedExpandedProgram.reload()}
+            secondaryAction={{
+              label: 'Ver todos os programas',
+              onClick: () => setQuery({ programa: null }),
+            }}
+          />
+        )}
+
         {isCreatingProgram && (
           <ProgramForm
             workoutOptions={workoutOptions}
             traineeOptions={traineeOptions}
+            suggestedTraineeId={suggestedTraineeId}
             onSubmit={createProgram}
             onCancel={() => setIsCreatingProgram(false)}
           />
@@ -262,7 +280,7 @@ function ProgramasContent() {
                     )}
                   </button>
 
-                  {isExpanded && !expandedProgram && !errorMessage && (
+                  {isExpanded && !expandedProgram && !loadedExpandedProgram.hasFailed && (
                     <div className="mt-4">
                       <LoadingState isInline />
                     </div>
@@ -272,7 +290,8 @@ function ProgramasContent() {
                       program={expandedProgram}
                       workoutOptions={workoutOptions}
                       traineeOptions={traineeOptions}
-                      onChanged={() => reloadAfterChange(program.id)}
+                      suggestedTraineeId={suggestedTraineeId}
+                      onChanged={reloadAfterChange}
                       onDeleted={async () => {
                         setQuery({ programa: null });
                         setTypeFilter('ALL');

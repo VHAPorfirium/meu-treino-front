@@ -1,8 +1,9 @@
 'use client';
 
-import { ErrorState, LoadingState } from '@/components/ui/screen-states';
+import { EmptyState, ErrorState, LoadingState, type StateAction } from '@/components/ui/screen-states';
 import { NavIcon } from '@/components/ui/nav-icons';
 import type { AsyncResource } from '@/lib/hooks/use-async-data';
+
 export interface SelectableChipOption {
   id: string;
   label: string;
@@ -26,6 +27,7 @@ export function SelectableChipList({
   selectedIds,
   onToggle,
   emptyMessage,
+  emptyAction,
   disabled = false,
 }: {
   title: string;
@@ -36,6 +38,8 @@ export function SelectableChipList({
   selectedIds: Set<string>;
   onToggle: (optionId: string) => void;
   emptyMessage: string;
+  /** Onde resolver a lista vazia. */
+  emptyAction?: StateAction;
   disabled?: boolean;
 }) {
   return (
@@ -45,7 +49,9 @@ export function SelectableChipList({
         <ErrorState title={`Não deu para carregar: ${title.toLowerCase()}`} onRetry={onRetry} isInline />
       )}
       {options === null && !onRetry && <LoadingState rowCount={1} isInline />}
-      {options?.length === 0 && <p className="text-sm text-muted2">{emptyMessage}</p>}
+      {options?.length === 0 && (
+        <EmptyState title={emptyMessage} action={emptyAction} isInline />
+      )}
       <div className="flex flex-wrap gap-1.5">
         {options?.map((option) => {
           const isSelected = selectedIds.has(option.id);

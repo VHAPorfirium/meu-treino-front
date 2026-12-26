@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import type { ProgramAssignmentDetail, ProgramStatus, TrainingProgram } from '@/lib/types';
 import { programsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
@@ -14,6 +15,9 @@ import {
 import { canApplyProgramWorkouts } from '@/lib/workout/empty-workout-guard';
 import type { AsyncResource } from '@/lib/hooks/use-async-data';
 import { EmptyState } from '@/components/ui/screen-states';
+import { newWorkoutHref, traineeProfileHref } from '@/lib/navigation/dashboard-links';
+import { WorkoutPreviewById } from './workout-preview-modal';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const STATUS_LABEL: Record<ProgramStatus, string> = {
   ACTIVE: 'Em andamento',
@@ -36,12 +40,15 @@ export function ProgramDetailPanel({
   program,
   workoutOptions: loadedWorkoutOptions,
   traineeOptions: loadedTraineeOptions,
+  suggestedTraineeId,
   onChanged,
   onDeleted,
 }: {
   program: TrainingProgram;
   workoutOptions: AsyncResource<SelectableChipOption[]>;
   traineeOptions: AsyncResource<SelectableChipOption[]>;
+  /** Aluno que já vem marcado, quando a pessoa veio da ficha dele. */
+  suggestedTraineeId: string;
   onChanged: () => Promise<void>;
   onDeleted: () => Promise<void>;
 }) {
@@ -49,7 +56,13 @@ export function ProgramDetailPanel({
   const traineeOptions = loadedTraineeOptions.data;
   const [isBusy, setIsBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [traineeIdsToAdd, setTraineeIdsToAdd] = useState<Set<string>>(new Set());
+  const [previewedWorkoutId, setPreviewedWorkoutId] = useState<string | null>(null);
+  const [traineeIdsToAdd, setTraineeIdsToAdd] = useState<Set<string>>(() => {
+    const isAlreadyIn = program.assignments.some(
+      ({ userId, status }) => userId === suggestedTraineeId && status !== 'ARCHIVED',
+    );
+    return new Set(suggestedTraineeId && !isAlreadyIn ? [suggestedTraineeId] : []);
+  });
   const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -147,14 +160,36 @@ export function ProgramDetailPanel({
     }
   }
 
-  const addTraineesEmptyMessage =
-    traineeOptions && traineeOptions.length === 0
-      ? 'Nenhum aluno vinculado ainda. Vincule alunos na aba Alunos.'
-      : 'Todos os alunos vinculados já estão neste programa.';
+  const hasNoTrainees = traineeOptions?.length === 0;
 
   return (
     <div className="mt-4 space-y-5 border-t border-line pt-4">
       {program.description && <p className="text-sm text-muted">{program.description}</p>}
+
+      {program.workouts.length > 0 && (
+        <section>
+          <h3 className="mb-1.5 text-sm font-extrabold">Ver como o aluno vê</h3>
+          <div className="flex flex-wrap gap-1.5">
+            {program.workouts.map((workout) => (
+              <button
+                key={workout.id}
+                type="button"
+                onClick={() => setPreviewedWorkoutId(workout.id)}
+                className="inline-flex min-h-[40px] max-w-full items-center gap-1 rounded-xl border border-line bg-paper px-3.5 text-left text-[13px] font-bold text-ink"
+              >
+                {workout.name}
+                <NavIcon name="chevron-right" className="h-3.5 w-3.5 shrink-0 text-muted" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {previewedWorkoutId && (
+        <WorkoutPreviewById
+          workoutId={previewedWorkoutId}
+          onClose={() => setPreviewedWorkoutId(null)}
+        />
+      )}
 
       <section className="space-y-2">
         <p className="text-xs font-extrabold text-muted2">Participantes</p>
@@ -197,7 +232,12 @@ export function ProgramDetailPanel({
           onRetry={retryWhenFailed(loadedTraineeOptions)}
           selectedIds={traineeIdsToAdd}
           onToggle={(traineeId) => setTraineeIdsToAdd((current) => toggleIdInSet(current, traineeId))}
-          emptyMessage={addTraineesEmptyMessage}
+          emptyMessage={
+            hasNoTrainees ? 'Você ainda não tem alunos' : 'Todos os seus alunos já estão aqui'
+          }
+          emptyAction={
+            hasNoTrainees ? { label: 'Cadastrar ou convidar', href: '/dashboard/alunos' } : undefined
+          }
           disabled={isBusy || !applyGuard.allowed}
         />
         {traineeIdsToAdd.size > 0 && (
@@ -218,7 +258,8 @@ export function ProgramDetailPanel({
         onRetry={retryWhenFailed(loadedWorkoutOptions)}
         selectedIds={programWorkoutIds}
         onToggle={toggleProgramWorkout}
-        emptyMessage="Nenhum treino criado. Crie um na aba Treinos."
+        emptyMessage="Nenhum treino criado ainda"
+        emptyAction={{ label: 'Montar um treino', href: newWorkoutHref() }}
         disabled={isBusy}
       />
 
@@ -285,7 +326,12 @@ function ParticipantRow({
   return (
     <div className="rounded-xl border border-line bg-paper px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 truncate text-sm font-extrabold">{assignment.user.name}</p>
+        <Link
+          href={traineeProfileHref(assignment.userId)}
+          className="min-w-0 flex-1 truncate text-sm font-extrabold underline-offset-2 hover:underline"
+        >
+          {assignment.user.name}
+        </Link>
         <span
           className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${STATUS_CLASS_NAME[assignment.status]}`}
         >
