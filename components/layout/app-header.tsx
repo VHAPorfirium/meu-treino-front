@@ -48,7 +48,7 @@ export function AppHeader({
       setSwitchError(
         err instanceof Error && err.message
           ? err.message
-          : 'Não foi possível alternar o perfil agora.',
+          : 'Não deu para alternar o perfil agora.',
       );
     } finally {
       setSwitching(false);

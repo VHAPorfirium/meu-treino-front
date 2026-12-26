@@ -91,7 +91,7 @@ export default function DashboardHome() {
       setSwitchError(
         err instanceof Error && err.message
           ? err.message
-          : 'Não foi possível abrir o seu modo aluno agora.',
+          : 'Não deu para abrir o seu modo aluno agora.',
       );
     } finally {
       setSwitchingToTrainee(false);

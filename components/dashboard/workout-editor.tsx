@@ -77,14 +77,14 @@ export function WorkoutEditor({
   const saveName = () => {
     const n = name.trim();
     if (!n || n === detail.name) return;
-    void run(() => workoutsApi.update(detail.id, { name: n }), 'Não foi possível renomear');
+    void run(() => workoutsApi.update(detail.id, { name: n }), 'Não deu para renomear');
   };
   const setDayOfWeek = (d: number | null) =>
-    run(() => workoutsApi.update(detail.id, { dayOfWeek: d }), 'Não foi possível mudar o dia');
+    run(() => workoutsApi.update(detail.id, { dayOfWeek: d }), 'Não deu para mudar o dia');
   const toggleActive = () =>
     run(
       () => workoutsApi.update(detail.id, { active: !detail.active }),
-      'Não foi possível alterar o status',
+      'Não deu para alterar o status',
     );
   async function duplicate() {
     setBusy(true);
@@ -92,7 +92,7 @@ export function WorkoutEditor({
     try {
       await onDuplicate();
     } catch (e) {
-      setErrorMessage(msg(e, 'Não foi possível duplicar'));
+      setErrorMessage(msg(e, 'Não deu para duplicar'));
     } finally {
       setBusy(false);
     }
@@ -106,7 +106,7 @@ export function WorkoutEditor({
       await onDeleted();
     } catch (e) {
       // 409: tem histórico → orienta a desativar
-      setErrorMessage(msg(e, 'Não foi possível excluir'));
+      setErrorMessage(msg(e, 'Não deu para excluir'));
     } finally {
       setBusy(false);
     }
@@ -120,7 +120,7 @@ export function WorkoutEditor({
       );
       await reload();
     } catch (e) {
-      setErrorMessage(msg(e, 'Não foi possível reordenar os exercícios'));
+      setErrorMessage(msg(e, 'Não deu para reordenar os exercícios'));
     }
   };
   const updateEx = async (
@@ -137,7 +137,7 @@ export function WorkoutEditor({
       await workoutsApi.updateExercise(detail.id, weId, data);
       await reload();
     } catch (e) {
-      const m = msg(e, 'Não foi possível atualizar o exercício');
+      const m = msg(e, 'Não deu para atualizar o exercício');
       setErrorMessage(m);
       throw new Error(m);
     }
@@ -147,7 +147,7 @@ export function WorkoutEditor({
       await workoutsApi.removeExercise(detail.id, weId);
       await reload();
     } catch (e) {
-      const m = msg(e, 'Não foi possível remover o exercício');
+      const m = msg(e, 'Não deu para remover o exercício');
       setErrorMessage(m);
       throw new Error(m);
     }

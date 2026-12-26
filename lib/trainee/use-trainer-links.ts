@@ -79,7 +79,7 @@ export function useTrainerLinks({ onLinkAccepted }: { onLinkAccepted: () => void
         const trainerName = link.trainer?.name ?? 'seu novo personal';
         return `Vínculo confirmado com ${trainerName}!${describePortedContent(acceptedLink)}`;
       },
-      'Não foi possível aceitar o convite.',
+      'Não deu para aceitar o convite.',
     );
     if (wasAccepted) onLinkAccepted();
   }
@@ -91,7 +91,7 @@ export function useTrainerLinks({ onLinkAccepted }: { onLinkAccepted: () => void
         await linksApi.reject(link.id);
         return `Convite de ${link.trainer?.name ?? 'personal'} recusado.`;
       },
-      'Não foi possível recusar o convite.',
+      'Não deu para recusar o convite.',
     );
   }
 
@@ -102,7 +102,7 @@ export function useTrainerLinks({ onLinkAccepted }: { onLinkAccepted: () => void
         await linksApi.end(link.id);
         return 'Vínculo encerrado. Seus treinos, histórico e fotos continuam salvos com você.';
       },
-      'Não foi possível encerrar o vínculo.',
+      'Não deu para encerrar o vínculo.',
     );
   }
 

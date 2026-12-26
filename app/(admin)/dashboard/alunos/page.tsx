@@ -195,7 +195,7 @@ function AlunosContent() {
       limparCache('users:');
       await loadPortfolio();
     } catch (error) {
-      showError(describeErrorMessage(error, 'Não foi possível cancelar o convite.'));
+      showError(describeErrorMessage(error, 'Não deu para cancelar o convite.'));
     } finally {
       setCancelingLinkId(null);
     }
@@ -208,7 +208,7 @@ function AlunosContent() {
     try {
       await usersApi.exportCsv();
     } catch (error) {
-      showError(describeErrorMessage(error, 'Não foi possível exportar os alunos em CSV.'));
+      showError(describeErrorMessage(error, 'Não deu para exportar os alunos em CSV.'));
     } finally {
       setExportingCsv(false);
     }

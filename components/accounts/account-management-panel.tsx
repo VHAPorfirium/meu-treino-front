@@ -149,7 +149,7 @@ export function AccountManagementPanel({
       showError(
         err instanceof Error && err.message
           ? err.message
-          : 'Não foi possível alternar o perfil agora.',
+          : 'Não deu para alternar o perfil agora.',
       );
     } finally {
       setSwitching(false);
@@ -560,12 +560,12 @@ function AccountRow({
       } else {
         onFeedback(
           nextActive
-            ? `Conta de ${account.name} reativada!`
+            ? `Conta de ${account.name} reativada.`
             : `Conta de ${account.name} desativada e acesso revogado imediatamente.`,
         );
       }
     } catch (error) {
-      reportRowError(describeError(error, 'Não foi possível alterar o status da conta.'));
+      reportRowError(describeError(error, 'Não deu para alterar o status da conta.'));
     } finally {
       setBusy(false);
     }

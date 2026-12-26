@@ -50,7 +50,7 @@ export function ProgressPhotoImage({
           <p className="text-xs leading-snug text-muted2">
             {heic
               ? 'Este navegador não exibe HEIC.'
-              : 'Não foi possível carregar a imagem.'}
+              : 'Não deu para carregar a imagem.'}
           </p>
         )}
         <a

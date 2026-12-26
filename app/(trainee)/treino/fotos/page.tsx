@@ -154,7 +154,7 @@ export default function FotosPage() {
       setConfirmDeleteId(null);
       setPhotos((currentPhotos) => currentPhotos?.filter((currentPhoto) => currentPhoto.id !== photo.id) ?? null);
     } catch (error) {
-      setErrorMessage(error instanceof ApiError ? error.message : 'Não foi possível apagar');
+      setErrorMessage(error instanceof ApiError ? error.message : 'Não deu para apagar');
     } finally {
       setDeletingId(null);
     }
@@ -293,7 +293,7 @@ export default function FotosPage() {
               </div>
             </section>
             <p className="text-center text-xs text-muted2">
-              Suas fotos ficam privadas — só você e o personal do vínculo atual veem.
+              Suas fotos são privadas: só você e seu personal atual veem.
             </p>
           </>
         )}

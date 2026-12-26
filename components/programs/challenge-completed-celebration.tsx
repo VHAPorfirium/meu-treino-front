@@ -35,7 +35,7 @@ export function ChallengeCompletedCelebration({
     } catch (error) {
       // cancelar o menu de compartilhar não é erro
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        setShareErrorMessage('Não foi possível compartilhar agora.');
+        setShareErrorMessage('Não deu para compartilhar agora.');
       }
     } finally {
       setIsSharing(false);

@@ -35,7 +35,7 @@ export function PhotoComparison({ beforePhoto, afterPhoto }: { beforePhoto: Prog
           <p className="mt-2 text-sm font-extrabold text-ink">
             {anyHeic
               ? 'Foto em formato HEIC incompatível com este navegador'
-              : 'Não foi possível exibir uma das fotos do comparador'}
+              : 'Não deu para exibir uma das fotos do comparador'}
           </p>
           <p className="mt-1 text-xs text-muted">
             {anyHeic

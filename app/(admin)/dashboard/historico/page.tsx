@@ -100,7 +100,7 @@ export default function AdminHistoricoPage() {
       if (total !== null) setTotalCount(total);
       setLastBatchSize(items.length);
     } catch {
-      setErrorMessage('Não foi possível carregar mais sessões.');
+      setErrorMessage('Não deu para carregar mais sessões.');
     } finally {
       setLoadingMore(false);
     }

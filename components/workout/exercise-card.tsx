@@ -446,7 +446,7 @@ export function ExerciseCard({
             </Link>
             <div className="flex shrink-0 items-center gap-1.5">
               {pending && (
-                <span title="Salvo no aparelho — envia quando voltar a rede" className="text-muted">
+                <span title="Salvo no aparelho. Envia quando a rede voltar" className="text-muted">
                   <NavIcon name="clock" className="h-4 w-4" />
                 </span>
               )}
@@ -699,7 +699,7 @@ export function ExerciseCard({
                       }
                       title={
                         r.done
-                          ? 'Série registrada — toque para desmarcar'
+                          ? 'Série registrada. Toque para desmarcar'
                           : 'Concluir série e iniciar descanso'
                       }
                       className={`h-11 w-full rounded-xl text-base font-extrabold transition active:scale-95 disabled:opacity-40 ${

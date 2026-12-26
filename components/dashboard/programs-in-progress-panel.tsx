@@ -19,12 +19,12 @@ export function ProgramsInProgressPanel({
   return (
     <div className="rounded-2xl border border-line bg-card p-5">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-base font-extrabold">Jornadas em andamento</h2>
+        <h2 className="text-base font-extrabold">Programas em andamento</h2>
         <Link href="/dashboard/programas" className="inline-flex min-h-[44px] items-center text-[13px] font-extrabold text-brand-ink">
-          Ver todas
+          Ver todos
         </Link>
       </div>
-      <AsyncContent resource={programs} errorTitle="Não deu para carregar as jornadas" isInline>
+      <AsyncContent resource={programs} errorTitle="Não deu para carregar os programas" isInline>
         {(loadedPrograms) => <Participations programs={loadedPrograms} />}
       </AsyncContent>
     </div>
@@ -40,7 +40,7 @@ function Participations({ programs }: { programs: TrainingProgram[] }) {
   if (participations.length === 0) {
     return (
       <EmptyState
-        title="Nenhuma jornada em andamento"
+        title="Nenhum programa em andamento"
         action={{ label: 'Escolher um programa', href: '/dashboard/programas' }}
         isInline
       >

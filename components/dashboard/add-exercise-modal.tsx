@@ -101,7 +101,7 @@ export function AddExerciseModal({
       );
       onAdded();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Não foi possível adicionar');
+      setError(e instanceof ApiError ? e.message : 'Não deu para adicionar');
     } finally {
       setBusy(false);
     }

@@ -70,7 +70,7 @@ export function AddToWorkoutModal({
       ]);
       onAdded(selectedWorkout.name);
     } catch (error) {
-      setErrorMessage(error instanceof ApiError ? error.message : 'Não foi possível adicionar');
+      setErrorMessage(error instanceof ApiError ? error.message : 'Não deu para adicionar');
     } finally {
       setIsSaving(false);
     }

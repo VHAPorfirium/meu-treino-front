@@ -276,7 +276,7 @@ export default function WorkoutSessionPage() {
       setError(
         e instanceof ApiError
           ? e.message
-          : 'Sem conexão — conecte-se pra iniciar e salvar este exercício.',
+          : 'Sem conexão. Conecte-se para iniciar e salvar este exercício.',
       );
     }
   }
@@ -297,7 +297,7 @@ export default function WorkoutSessionPage() {
         setError(
           e instanceof ApiError
             ? e.message
-            : 'Sem conexão — conecte-se pra iniciar o treino.',
+            : 'Sem conexão. Conecte-se para iniciar o treino.',
         );
       }
     } finally {
@@ -333,7 +333,7 @@ export default function WorkoutSessionPage() {
         await reloadAfterSessionNotFound();
         return;
       }
-      setError(e instanceof ApiError ? e.message : 'Sem conexão — tente finalizar depois.');
+      setError(e instanceof ApiError ? e.message : 'Sem conexão. Tente finalizar depois.');
     } finally {
       setBusy(false);
     }
@@ -399,7 +399,7 @@ export default function WorkoutSessionPage() {
           <div className="rounded-2xl border border-line bg-card px-4 py-2.5 text-xs font-semibold text-muted">
             <NavIcon name="clock" className="mr-1 inline-block h-3.5 w-3.5 align-[-2px]" />
             {pendingOps} marcaç{pendingOps > 1 ? 'ões' : 'ão'} salva{pendingOps > 1 ? 's' : ''} no
-            aparelho — envia sozinho quando a rede voltar.{' '}
+            aparelho. Envia sozinho quando a rede voltar.{' '}
             <button onClick={() => void flush()} className="underline">
               tentar agora
             </button>

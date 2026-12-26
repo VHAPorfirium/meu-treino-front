@@ -148,7 +148,7 @@ function Row({
       );
       setEditing(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível salvar');
+      setError(e instanceof Error ? e.message : 'Não deu para salvar');
     } finally {
       setBusy(false);
     }
@@ -160,7 +160,7 @@ function Row({
     try {
       await onRemove(item.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível remover');
+      setError(e instanceof Error ? e.message : 'Não deu para remover');
       setConfirmRemove(false);
       setBusy(false);
     }

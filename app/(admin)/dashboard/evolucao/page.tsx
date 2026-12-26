@@ -150,7 +150,10 @@ function EvolucaoContent() {
                 }
               >
                 <LineChart points={loadSeries} />
-                {loadDifference !== null && (
+                {loadDifference === 0 && (
+                  <p className="mt-3 text-sm font-bold text-muted">Mesma carga no período</p>
+                )}
+                {loadDifference !== null && loadDifference !== 0 && (
                   <p className={`mt-3 text-sm font-extrabold ${loadDifference >= 0 ? 'text-done' : 'text-skip'}`}>
                     {loadDifference >= 0 ? '+' : ''}
                     {loadDifference.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg

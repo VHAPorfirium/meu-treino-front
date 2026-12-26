@@ -148,7 +148,7 @@ export function AdminAuditLogsTab({
       setExportError(
         err instanceof ApiError
           ? err.message
-          : 'Não foi possível exportar o CSV de auditoria.',
+          : 'Não deu para exportar o CSV de auditoria.',
       );
     } finally {
       setExporting(false);

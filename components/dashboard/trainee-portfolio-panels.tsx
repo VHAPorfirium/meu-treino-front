@@ -27,6 +27,9 @@ import { useFormDraft } from '@/lib/forms/use-form-draft';
 import { useFormErrors } from '@/lib/forms/use-form-errors';
 import { EmptyState } from '@/components/ui/screen-states';
 
+const describeCount = (count: number, singular: string, plural: string) =>
+  `${count} ${count === 1 ? singular : plural}`;
+
 type CsvImportField = 'file' | 'csvText';
 
 const CSV_IMPORT_ERROR_RULES: ErrorRule<CsvImportField>[] = [
@@ -199,8 +202,9 @@ export function ImportTraineesCsvPanel({
         <div className="space-y-3 rounded-xl border border-line bg-paper p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-extrabold text-ink">
-              Importação concluída: {result.createdCount} criado(s) · {result.errorCount} erro(s) de{' '}
-              {result.totalRows} linha(s)
+              {describeCount(result.createdCount, 'aluno cadastrado', 'alunos cadastrados')}
+              {result.errorCount > 0 &&
+                `, ${describeCount(result.errorCount, 'linha com erro', 'linhas com erro')}`}
             </p>
             {result.created.length > 0 && (
               <div className="flex flex-wrap gap-2">
@@ -230,7 +234,7 @@ export function ImportTraineesCsvPanel({
                   onClick={clearImportedCredentials}
                   className="rounded-xl border border-done/40 bg-done-bg px-3 min-h-[40px] text-[13px] font-extrabold text-done-ink"
                 >
-                  Já copiei, ocultar
+                  Já entreguei
                 </button>
               </div>
             )}
@@ -240,7 +244,7 @@ export function ImportTraineesCsvPanel({
             <ul className="max-h-40 space-y-1 overflow-y-auto text-xs font-semibold text-done-ink">
               {result.created.map((item) => (
                 <li key={item.user.id} className="select-text">
-                  Linha {item.line}: {item.user.name} (@{item.user.username}) — senha temporária:{' '}
+                  Linha {item.line}: {item.user.name} (@{item.user.username}), senha:{' '}
                   <strong className="font-mono font-extrabold">
                     {revealImportedPasswords ? item.temporaryPassword : MASKED_PASSWORD_PLACEHOLDER}
                   </strong>
@@ -455,7 +459,7 @@ export function BroadcastNotePanel({
         >
           {isSending
             ? 'Enviando…'
-            : `Enviar para ${sendToAll ? trainees.length : selectedIds.length} aluno(s)`}
+            : `Enviar para ${describeCount(sendToAll ? trainees.length : selectedIds.length, 'aluno', 'alunos')}`}
         </button>
       </div>
     </form>

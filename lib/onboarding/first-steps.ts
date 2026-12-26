@@ -173,7 +173,7 @@ export function buildAdminFirstSteps({
     },
     {
       title: 'Cadastrar a recepção (opcional)',
-      description: 'Para cadastrarem alunos e gerarem senhas sem depender de você.',
+      description: 'Assim ela cadastra alunos e gera senhas sem depender de você.',
       isDone: receptionCount > 0,
       isOptional: true,
       action: { label: 'Cadastrar recepção', onClick: () => onCreateAccount('RECEPTION') },

@@ -123,7 +123,7 @@ export function ProgramDetailPanel({
     const nextWorkoutIds = toggleIdInSet(programWorkoutIds, workoutId);
     void runAction(
       () => programsApi.update(program.id, { workoutIds: Array.from(nextWorkoutIds) }),
-      'Não foi possível salvar os treinos',
+      'Não deu para salvar os treinos',
     );
   }
 
@@ -136,14 +136,14 @@ export function ProgramDetailPanel({
     void runAction(async () => {
       await programsApi.assign(program.id, Array.from(traineeIdsToAdd));
       setTraineeIdsToAdd(new Set());
-    }, 'Não foi possível adicionar os alunos');
+    }, 'Não deu para adicionar os alunos');
   }
 
   function confirmArchiveParticipant(assignment: ProgramAssignmentDetail) {
     setConfirmArchiveId(null);
     void runAction(
       () => programsApi.archiveAssignment(assignment.id),
-      'Não foi possível encerrar a participação',
+      'Não deu para encerrar a participação',
     );
   }
 
@@ -155,7 +155,7 @@ export function ProgramDetailPanel({
       setConfirmDelete(false);
       await onDeleted();
     } catch (error) {
-      setErrorMessage(describeErrorMessage(error, 'Não foi possível excluir'));
+      setErrorMessage(describeErrorMessage(error, 'Não deu para excluir'));
       setIsBusy(false);
     }
   }
