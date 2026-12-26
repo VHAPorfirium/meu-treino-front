@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { TrainerTraineeLink } from '@/lib/types';
 import { linksApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
+import { useCurrentTrainer } from './current-trainer';
 
 type AcceptedLink = Awaited<ReturnType<typeof linksApi.accept>>;
 
@@ -31,27 +32,18 @@ function describePortedContent(acceptedLink: AcceptedLink): string {
 /** Vínculo do aluno com o personal: convites pendentes, vínculo atual e as ações sobre eles. */
 export function useTrainerLinks({ onLinkAccepted }: { onLinkAccepted: () => void }) {
   const [pendingLinks, setPendingLinks] = useState<TrainerTraineeLink[]>([]);
-  const [currentLink, setCurrentLink] = useState<TrainerTraineeLink | null>(null);
-  // Só fica `true` com resposta do servidor: falha de rede não pode virar "Sem personal vinculado"
-  const [isCurrentLinkLoaded, setIsCurrentLinkLoaded] = useState(false);
+  const currentTrainer = useCurrentTrainer();
   const [busyLinkId, setBusyLinkId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<TrainerLinkFeedback | null>(null);
 
-  const reloadLinks = useCallback(() => {
+  const reloadPendingLinks = useCallback(() => {
     linksApi
       .pending()
       .then(setPendingLinks)
       .catch(() => {});
-    linksApi
-      .current()
-      .then((current) => {
-        setCurrentLink(current.link);
-        setIsCurrentLinkLoaded(true);
-      })
-      .catch(() => {});
   }, []);
 
-  useEffect(reloadLinks, [reloadLinks]);
+  useEffect(reloadPendingLinks, [reloadPendingLinks]);
 
   /** Executa a ação do vínculo; devolve `true` quando deu certo. */
   async function runLinkAction(
@@ -63,7 +55,8 @@ export function useTrainerLinks({ onLinkAccepted }: { onLinkAccepted: () => void
     setFeedback(null);
     try {
       setFeedback({ kind: 'success', message: await action() });
-      reloadLinks();
+      reloadPendingLinks();
+      void currentTrainer.reload();
       return true;
     } catch (error) {
       setFeedback({
@@ -113,8 +106,8 @@ export function useTrainerLinks({ onLinkAccepted }: { onLinkAccepted: () => void
 
   return {
     pendingLinks,
-    currentLink,
-    isCurrentLinkLoaded,
+    currentLink: currentTrainer.link,
+    isCurrentLinkLoaded: currentTrainer.isLoaded,
     busyLinkId,
     feedback,
     dismissFeedback: () => setFeedback(null),
