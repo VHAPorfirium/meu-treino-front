@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth/auth-context';
 import { SwRegister } from '@/components/layout/sw-register';
+import { NavigationTracker } from '@/lib/navigation/use-go-back';
 
 export const metadata: Metadata = {
   title: 'Ritmo · Diário de treino',
@@ -54,6 +55,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans">
         <AuthProvider>{children}</AuthProvider>
+        <NavigationTracker />
         <SwRegister />
       </body>
     </html>
