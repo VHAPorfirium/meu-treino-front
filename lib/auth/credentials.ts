@@ -24,24 +24,40 @@ export function formatCpfInput(raw: string): string {
 /**
  * Formata o campo único de login:
  * - Se o usuário digita apenas números/pontuação de CPF → aplica máscara `000.000.000-00`.
- * - Se o usuário digita letras (fallback legado v1.0, ex.: `admin`, `ninfa`) → mantém texto livre.
+ * - Se o usuário digita letras (apelido de acesso, com ou sem `@`) → remove espaços e preserva texto.
  */
 export function formatLoginIdentifierInput(raw: string): string {
   if (!raw) return '';
   const hasLetters = /[a-zA-ZÀ-ÿ]/.test(raw);
   if (hasLetters) {
-    return raw.replace(/\s+/g, '').slice(0, 40);
+    return raw.replace(/\s+/g, '').slice(0, 64);
   }
   if (/^[\d.\-\s/]+$/.test(raw)) {
     return formatCpfInput(raw);
   }
-  return raw.slice(0, 40);
+  return raw.replace(/\s+/g, '').slice(0, 64);
 }
 
 /** Retorna true quando o valor informado parece ser um CPF (apenas dígitos/pontuação). */
 export function isCpfLikeInput(raw: string): boolean {
   const trimmed = raw.trim();
   return trimmed.length > 0 && /^[\d.\-\s/]+$/.test(trimmed);
+}
+
+export type LoginIdentifierValidation =
+  | { valid: true; identifier: string }
+  | { valid: false; error: string };
+
+/** Valida localmente o identificador do login (CPF ou apelido) sem revelar existência de conta. */
+export function validateLoginIdentifier(raw: string): LoginIdentifierValidation {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: false, error: 'Informe seu CPF ou apelido.' };
+  }
+  if (isCpfLikeInput(trimmed) && !isValidCpf(trimmed)) {
+    return { valid: false, error: 'CPF inválido. Confira os 11 dígitos.' };
+  }
+  return { valid: true, identifier: trimmed };
 }
 
 /** Valida CPF brasileiro (11 dígitos, rejeita repetições e valida dígitos módulo 11). */

@@ -52,8 +52,16 @@ type ComTraducao = {
   equipmentPt?: string | null;
 };
 
+function capitalizarPrimeira(texto: string): string {
+  const limpo = texto.trim();
+  if (!limpo) return '—';
+  return limpo.charAt(0).toLocaleUpperCase('pt-BR') + limpo.slice(1);
+}
+
 export function nomeExercicio(ex: ComTraducao): string {
-  return ex.namePt?.trim() || ex.name || '—';
+  const pt = ex.namePt?.trim();
+  if (pt) return pt;
+  return ex.name ? capitalizarPrimeira(ex.name) : '—';
 }
 
 export function musculoExercicio(ex: ComTraducao): string {

@@ -1,13 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AdminAccessLogItem } from '@/lib/types';
+import type { AdminAccessLogItem, AdminAuditScope } from '@/lib/types';
 import { adminApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import {
   ACCESS_EVENT_OPTIONS,
-  describeAccessEvent,
-  formatLatencyMs,
+  formatAuditLogForDisplay,
+  isPlatformAuditScope,
   resolvePeriodFromIso,
   type EventTone,
 } from '@/lib/admin/formatters';
@@ -36,24 +36,28 @@ function formatDateTimeBr(iso: string): string {
     year: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
   });
 }
 
 export function AdminAuditLogsTab({
+  initialScope = 'academy',
   initialIpFilter = '',
   refreshSignal = 0,
   onClearInitialIp,
 }: {
+  initialScope?: AdminAuditScope;
   initialIpFilter?: string;
   refreshSignal?: number;
   onClearInitialIp?: () => void;
 }) {
+  const [auditScope, setAuditScope] = useState<AdminAuditScope>(initialScope);
+  const canViewTechnical = isPlatformAuditScope(auditScope);
+
   const [eventFilter, setEventFilter] = useState('');
   const [period, setPeriod] = useState<PeriodKey>('7d');
-  const [ipFilter, setIpFilter] = useState(initialIpFilter);
+  const [ipFilter, setIpFilter] = useState(canViewTechnical ? initialIpFilter : '');
   const [searchFilter, setSearchFilter] = useState('');
-  const [appliedIp, setAppliedIp] = useState(initialIpFilter);
+  const [appliedIp, setAppliedIp] = useState(canViewTechnical ? initialIpFilter : '');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [offset, setOffset] = useState(0);
 
@@ -65,12 +69,16 @@ export function AdminAuditLogsTab({
   const requestSeqRef = useRef(0);
 
   useEffect(() => {
-    if (initialIpFilter) {
+    setAuditScope(initialScope);
+  }, [initialScope]);
+
+  useEffect(() => {
+    if (canViewTechnical && initialIpFilter) {
       setIpFilter(initialIpFilter);
       setAppliedIp(initialIpFilter);
       setOffset(0);
     }
-  }, [initialIpFilter]);
+  }, [canViewTechnical, initialIpFilter]);
 
   const loadLogs = useCallback(async () => {
     const seq = ++requestSeqRef.current;
@@ -82,13 +90,14 @@ export function AdminAuditLogsTab({
       const fromIso = resolvePeriodFromIso(period);
       const page = await adminApi.accessLogs({
         event: eventFilter || undefined,
-        ip: appliedIp || undefined,
+        ip: canViewTechnical ? appliedIp || undefined : undefined,
         search: appliedSearch || undefined,
         from: fromIso,
         limit: PAGE_SIZE,
         offset,
       });
       if (seq !== requestSeqRef.current) return;
+      if (page.scope) setAuditScope(page.scope);
       setItems(page.items);
       setTotal(page.total);
     } catch (err) {
@@ -96,14 +105,14 @@ export function AdminAuditLogsTab({
       setError(
         err instanceof ApiError
           ? err.message
-          : 'Não foi possível carregar os logs de auditoria.',
+          : 'Não foi possível carregar o histórico de auditoria.',
       );
     } finally {
       if (seq === requestSeqRef.current) {
         setLoading(false);
       }
     }
-  }, [eventFilter, appliedIp, appliedSearch, period, offset]);
+  }, [eventFilter, canViewTechnical, appliedIp, appliedSearch, period, offset]);
 
   useEffect(() => {
     void loadLogs();
@@ -111,7 +120,7 @@ export function AdminAuditLogsTab({
 
   function applyTextFilters() {
     setOffset(0);
-    setAppliedIp(ipFilter.trim());
+    setAppliedIp(canViewTechnical ? ipFilter.trim() : '');
     setAppliedSearch(searchFilter.trim());
   }
 
@@ -133,7 +142,7 @@ export function AdminAuditLogsTab({
     try {
       await adminApi.downloadAccessLogsCsv({
         event: eventFilter || undefined,
-        ip: ipFilter.trim() || undefined,
+        ip: canViewTechnical ? ipFilter.trim() || undefined : undefined,
         search: searchFilter.trim() || undefined,
         from: resolvePeriodFromIso(period),
       });
@@ -158,10 +167,14 @@ export function AdminAuditLogsTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
-              Auditoria persistida (retenção 90 dias)
+              {canViewTechnical
+                ? 'Auditoria da plataforma (retenção 90 dias)'
+                : 'Histórico de atividades da academia (retenção 90 dias)'}
             </p>
             <h2 className="font-display text-lg font-extrabold text-ink">
-              Logs de acesso e eventos de segurança
+              {canViewTechnical
+                ? 'Logs de acesso e eventos de segurança'
+                : 'Acessos, contas e vínculos registrados'}
             </h2>
           </div>
 
@@ -171,13 +184,17 @@ export function AdminAuditLogsTab({
             onClick={() => void handleExportCsv()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-inverse px-3.5 py-2 text-xs font-extrabold text-on-inverse transition hover:opacity-90 active:scale-95 disabled:opacity-60"
           >
-            {exporting ? 'Exportando…' : '⬇ Exportar CSV'}
+            {exporting ? 'Exportando…' : 'Exportar CSV'}
           </button>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div
+          className={`grid gap-2.5 sm:grid-cols-2 ${
+            canViewTechnical ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+          }`}
+        >
           <select
-            aria-label="Filtrar por evento"
+            aria-label="Filtrar por tipo de atividade"
             value={eventFilter}
             onChange={(e) => {
               setEventFilter(e.target.value);
@@ -185,27 +202,33 @@ export function AdminAuditLogsTab({
             }}
             className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold text-ink focus:border-brand focus:outline-none"
           >
-            <option value="">Todos os eventos</option>
+            <option value="">Todas as atividades</option>
             {ACCESS_EVENT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.label} ({opt.value})
+                {canViewTechnical ? `${opt.label} (${opt.value})` : opt.label}
               </option>
             ))}
           </select>
 
-          <input
-            value={ipFilter}
-            onChange={(e) => setIpFilter(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && applyTextFilters()}
-            placeholder="IP exato (ex.: 198.51.100.1)"
-            className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none"
-          />
+          {canViewTechnical && (
+            <input
+              value={ipFilter}
+              onChange={(e) => setIpFilter(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && applyTextFilters()}
+              placeholder="IP exato (ex.: 198.51.100.1)"
+              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none"
+            />
+          )}
 
           <input
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && applyTextFilters()}
-            placeholder="Buscar @apelido, rota, motivo, requestId…"
+            placeholder={
+              canViewTechnical
+                ? 'Buscar @apelido, rota, motivo, requestId…'
+                : 'Buscar por nome ou @apelido…'
+            }
             className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none"
           />
 
@@ -271,29 +294,23 @@ export function AdminAuditLogsTab({
 
       {loading && (
         <p className="py-10 text-center text-sm font-semibold text-muted2">
-          Carregando logs de auditoria…
+          Carregando histórico de auditoria…
         </p>
       )}
 
       {!loading && items.length === 0 && !error && (
         <div className="rounded-2xl border border-line bg-card p-8 text-center">
           <p className="text-sm font-bold text-muted2">
-            Nenhum evento de auditoria corresponde aos filtros selecionados.
+            Nenhuma atividade encontrada para os filtros selecionados.
           </p>
         </div>
       )}
 
-      {/* Lista responsiva (cards no mobile, linhas densas no desktop) */}
+      {/* Lista responsiva */}
       {!loading && items.length > 0 && (
         <section className="space-y-2">
           {items.map((log) => {
-            const meta = describeAccessEvent(log.event);
-            const targetUser = log.user
-              ? `${log.user.name} (@${log.user.username})`
-              : log.identifierMasked ?? '—';
-            const actorLabel = log.actor
-              ? `por @${log.actor.username}`
-              : null;
+            const view = formatAuditLogForDisplay(log, auditScope);
 
             return (
               <article
@@ -304,17 +321,17 @@ export function AdminAuditLogsTab({
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${eventBadgeClasses(
-                        meta.tone,
+                        view.tone,
                       )}`}
                     >
-                      {meta.label}
+                      {view.label}
                     </span>
                     <span className="select-text break-all text-xs font-extrabold text-ink">
-                      {targetUser}
+                      {view.targetLabel}
                     </span>
-                    {actorLabel && (
+                    {view.actorLabel && (
                       <span className="select-text rounded-full bg-chip px-2 py-0.5 text-[10px] font-bold text-muted">
-                        {actorLabel}
+                        {view.actorLabel}
                       </span>
                     )}
                   </div>
@@ -323,29 +340,39 @@ export function AdminAuditLogsTab({
                   </span>
                 </div>
 
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-semibold text-muted2">
-                  <span className="select-text break-all font-mono">IP {log.ip}</span>
-                  {log.path && (
-                    <span className="select-text break-all font-mono">
-                      {log.method ?? ''} {log.path}
-                      {log.statusCode ? ` · ${log.statusCode}` : ''}
-                    </span>
-                  )}
-                  {log.reason && (
-                    <span className="break-words text-ink">motivo: {log.reason}</span>
-                  )}
-                  {log.durationMs != null && (
-                    <span>{formatLatencyMs(log.durationMs)}</span>
-                  )}
-                  {log.requestId && (
-                    <span
-                      title={log.requestId}
-                      className="select-text font-mono text-[10px]"
-                    >
-                      req:{log.requestId.slice(0, 12)}
-                    </span>
-                  )}
-                </div>
+                <p className="mt-2 text-xs font-semibold text-ink">{view.summary}</p>
+
+                {view.detail && (
+                  <p className="mt-1 text-xs font-semibold text-muted">
+                    Detalhe: <span className="text-ink">{view.detail}</span>
+                  </p>
+                )}
+
+                {view.showTechnicalDetails && view.technicalMeta && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line/70 pt-2 text-[11px] font-semibold text-muted2">
+                    {view.technicalMeta.ip && (
+                      <span className="select-text break-all font-mono">
+                        IP {view.technicalMeta.ip}
+                      </span>
+                    )}
+                    {view.technicalMeta.routeLine && (
+                      <span className="select-text break-all font-mono">
+                        {view.technicalMeta.routeLine}
+                      </span>
+                    )}
+                    {view.technicalMeta.durationLabel && (
+                      <span>{view.technicalMeta.durationLabel}</span>
+                    )}
+                    {view.technicalMeta.requestId && (
+                      <span
+                        title={view.technicalMeta.requestId}
+                        className="select-text font-mono text-[10px]"
+                      >
+                        req:{view.technicalMeta.requestId.slice(0, 12)}
+                      </span>
+                    )}
+                  </div>
+                )}
               </article>
             );
           })}

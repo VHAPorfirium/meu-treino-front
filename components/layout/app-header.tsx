@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { roleLabel } from '@/lib/auth/storage';
 import { triggerHaptic } from '@/lib/haptics';
 import { applyThemePreference, readInitialIsDark } from '@/lib/theme';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 export function AppHeader({
   title,
@@ -74,19 +75,20 @@ export function AppHeader({
               disabled={switching}
               onClick={() => void handleSwitch(p.role)}
               title={`Alternar para ${roleLabel(p.role)} (@${p.username})`}
-              className="rounded-full bg-brand/10 px-2.5 py-1.5 text-[11px] font-extrabold text-brand-ink transition active:scale-95 disabled:opacity-50 sm:px-3 sm:text-xs"
+              className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-1.5 text-[11px] font-extrabold text-brand-ink transition active:scale-95 disabled:opacity-50 sm:px-3 sm:text-xs"
             >
-              ⇄ {roleLabel(p.role)}
+              <NavIcon name="switch" className="h-3.5 w-3.5" />
+              <span>{roleLabel(p.role)}</span>
             </button>
           ))}
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label="Alternar modo escuro"
+            aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
             title="Alternar modo claro / escuro para academia"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-chip text-sm text-ink transition active:scale-90"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-chip text-ink transition active:scale-90"
           >
-            {isDark ? '☀️' : '🌙'}
+            <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
           </button>
           <button
             type="button"

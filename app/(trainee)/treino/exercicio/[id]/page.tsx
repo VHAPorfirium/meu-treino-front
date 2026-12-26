@@ -135,7 +135,7 @@ export default function ExercicioDetailPage() {
             </div>
 
             <div>
-              <h1 className="font-display text-[28px] font-extrabold capitalize leading-tight tracking-tight text-ink">
+              <h1 className="font-display text-[28px] font-extrabold leading-tight tracking-tight text-ink">
                 {nomeExercicio(exercise)}
               </h1>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -146,7 +146,7 @@ export default function ExercicioDetailPage() {
                     ),
                   ),
                 ).map((chipLabel) => (
-                  <span key={chipLabel} className="rounded-full bg-chip px-3 py-1.5 text-xs font-extrabold capitalize text-muted">
+                  <span key={chipLabel} className="rounded-full bg-chip px-3 py-1.5 text-xs font-extrabold text-muted">
                     {chipLabel}
                   </span>
                 ))}
@@ -214,10 +214,10 @@ export default function ExercicioDetailPage() {
                         <div className="h-12 w-12 rounded-xl" style={{ background: STRIPE }} />
                       )}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-extrabold capitalize text-ink">
+                        <span className="block truncate text-sm font-extrabold text-ink">
                           {nomeExercicio(alternative)}
                         </span>
-                        <span className="block text-xs font-semibold capitalize text-muted2">
+                        <span className="block text-xs font-semibold text-muted2">
                           {equipamentoExercicio(alternative)}
                         </span>
                       </span>

@@ -13,7 +13,6 @@ import { usersApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/auth-context';
 import { roleLabel } from '@/lib/auth/storage';
-import { copyText } from '@/lib/clipboard';
 import {
   formatCpfInput,
   generateStrongPassword,
@@ -25,16 +24,25 @@ import {
   validateStrongPassword,
 } from '@/lib/auth/credentials';
 import { applyThemePreference, readInitialIsDark } from '@/lib/theme';
+import {
+  computeAccountFilterSummary,
+  type AccountRoleFilter,
+  type AccountStatusFilter,
+} from '@/lib/accounts/account-filters';
 import { TraineeAvatar } from '@/components/dashboard/trainee-avatar';
+import {
+  OneTimePasswordBanner,
+  useOneTimePassword,
+} from '@/components/ui/one-time-password-banner';
+import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
 
 type PanelMode = 'ADMIN' | 'RECEPTION';
-type StatusFilter = 'all' | 'active' | 'inactive';
 
-const ADMIN_ROLE_OPTIONS: { value: Role; label: string; icon: string }[] = [
-  { value: 'TRAINEE', label: 'Aluno', icon: '💪' },
-  { value: 'PERSONAL', label: 'Personal', icon: '🏋️' },
-  { value: 'RECEPTION', label: 'Portaria', icon: '🛎️' },
-  { value: 'ADMIN', label: 'Administrador', icon: '🛡️' },
+const ADMIN_ROLE_OPTIONS: { value: Role; label: string; icon: NavIconName }[] = [
+  { value: 'TRAINEE', label: 'Aluno', icon: 'catalog' },
+  { value: 'PERSONAL', label: 'Personal', icon: 'students' },
+  { value: 'RECEPTION', label: 'Portaria', icon: 'reception' },
+  { value: 'ADMIN', label: 'Administrador', icon: 'shield' },
 ];
 
 function roleBadgeStyle(role: Role): string {
@@ -72,33 +80,37 @@ export function AccountManagementPanel({
   const [accounts, setAccounts] = useState<UserSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchText, setSearchText] = useState('');
-  const [roleFilter, setRoleFilter] = useState<Role | 'ALL'>('ALL');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [roleFilter, setRoleFilter] = useState<AccountRoleFilter>('ALL');
+  const [statusFilter, setStatusFilter] = useState<AccountStatusFilter>('all');
   const [isCreating, setIsCreating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [banner, setBanner] = useState<{
-    message: string;
-    copyValue?: string;
-    copyLabel?: string;
-  } | null>(null);
-  const [copiedBanner, setCopiedBanner] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+  const oneTimePassword = useOneTimePassword();
+  const dismissOneTimePassword = oneTimePassword.dismiss;
   const [isDark, setIsDark] = useState(false);
   const [switching, setSwitching] = useState(false);
 
   const isAdmin = mode === 'ADMIN';
 
-  const showError = useCallback((message: string | null) => {
-    if (message) setBanner(null);
-    setErrorMessage(message);
-  }, []);
-
-  const showBanner = useCallback(
-    (next: { message: string; copyValue?: string; copyLabel?: string } | null) => {
-      if (next) setErrorMessage(null);
-      setCopiedBanner(false);
-      setBanner(next);
+  const showError = useCallback(
+    (message: string | null) => {
+      if (message) {
+        setBanner(null);
+      }
+      setErrorMessage(message);
     },
     [],
+  );
+
+  const showBanner = useCallback(
+    (message: string | null) => {
+      if (message) {
+        setErrorMessage(null);
+        dismissOneTimePassword();
+      }
+      setBanner(message);
+    },
+    [dismissOneTimePassword],
   );
 
   useEffect(() => {
@@ -131,6 +143,7 @@ export function AccountManagementPanel({
     if (switching) return;
     setSwitching(true);
     showError(null);
+    dismissOneTimePassword();
     try {
       await switchProfile(targetRole);
     } catch (err) {
@@ -159,66 +172,32 @@ export function AccountManagementPanel({
     onAccountsChanged?.();
   }
 
-  async function copyBannerValue(value: string) {
-    const ok = await copyText(value);
-    if (ok) {
-      setCopiedBanner(true);
-      setTimeout(() => setCopiedBanner(false), 2000);
-    } else {
-      setErrorMessage(
-        'Não foi possível copiar automaticamente — selecione o texto acima para copiar.',
-      );
-    }
-  }
+  const filterSummary = useMemo(
+    () =>
+      computeAccountFilterSummary(accounts, {
+        searchText,
+        statusFilter,
+        roleFilter,
+      }),
+    [accounts, searchText, statusFilter, roleFilter],
+  );
 
-  const counts = useMemo(() => {
-    const byRole: Record<Role, number> = {
-      ADMIN: 0,
-      RECEPTION: 0,
-      PERSONAL: 0,
-      TRAINEE: 0,
-    };
-    let activeCount = 0;
-    for (const acc of accounts) {
-      byRole[acc.role] += 1;
-      if (acc.active) activeCount += 1;
-    }
-    return {
-      total: accounts.length,
-      active: activeCount,
-      inactive: accounts.length - activeCount,
-      byRole,
-    };
-  }, [accounts]);
+  const { visibleAccounts, hasActiveFilter, totalAll, roleCounts, kpis } =
+    filterSummary;
 
-  const roleFilterChoices: { value: Role | 'ALL'; label: string; count: number }[] = isAdmin
+  const roleFilterChoices: { value: AccountRoleFilter; label: string; count: number }[] = isAdmin
     ? [
-        { value: 'ALL', label: 'Todos', count: counts.total },
-        { value: 'TRAINEE', label: 'Alunos', count: counts.byRole.TRAINEE },
-        { value: 'PERSONAL', label: 'Personais', count: counts.byRole.PERSONAL },
-        { value: 'RECEPTION', label: 'Portaria', count: counts.byRole.RECEPTION },
-        { value: 'ADMIN', label: 'Admins', count: counts.byRole.ADMIN },
+        { value: 'ALL', label: 'Todos', count: roleCounts.ALL },
+        { value: 'TRAINEE', label: 'Alunos', count: roleCounts.TRAINEE },
+        { value: 'PERSONAL', label: 'Personais', count: roleCounts.PERSONAL },
+        { value: 'RECEPTION', label: 'Portaria', count: roleCounts.RECEPTION },
+        { value: 'ADMIN', label: 'Admins', count: roleCounts.ADMIN },
       ]
     : [
-        { value: 'ALL', label: 'Todos', count: counts.total },
-        { value: 'TRAINEE', label: 'Alunos', count: counts.byRole.TRAINEE },
-        { value: 'PERSONAL', label: 'Personais', count: counts.byRole.PERSONAL },
+        { value: 'ALL', label: 'Todos', count: roleCounts.ALL },
+        { value: 'TRAINEE', label: 'Alunos', count: roleCounts.TRAINEE },
+        { value: 'PERSONAL', label: 'Personais', count: roleCounts.PERSONAL },
       ];
-
-  const visibleAccounts = useMemo(() => {
-    const q = searchText.trim().toLocaleLowerCase('pt-BR');
-    return accounts.filter((acc) => {
-      if (roleFilter !== 'ALL' && acc.role !== roleFilter) return false;
-      if (statusFilter === 'active' && !acc.active) return false;
-      if (statusFilter === 'inactive' && acc.active) return false;
-      if (!q) return true;
-      return (
-        acc.name.toLocaleLowerCase('pt-BR').includes(q) ||
-        acc.username.toLocaleLowerCase('pt-BR').includes(q) ||
-        (acc.cpfMasked ?? '').includes(q)
-      );
-    });
-  }, [accounts, roleFilter, statusFilter, searchText]);
 
   const bodyContent = (
     <div className={embedded ? 'space-y-5' : 'mx-auto max-w-6xl space-y-5 p-4 pb-16 sm:p-6 md:p-8'}>
@@ -236,6 +215,7 @@ export function AccountManagementPanel({
             type="button"
             onClick={() => {
               setErrorMessage(null);
+              dismissOneTimePassword();
               setIsCreating((open) => !open);
             }}
             className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
@@ -247,17 +227,22 @@ export function AccountManagementPanel({
 
       {headerExtra}
 
-      {/* KPIs rápidos */}
+      {/* KPIs rápidos — sempre acompanham busca e filtros */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiCard label="Contas visíveis" value={counts.total} />
-        <KpiCard label="Ativas" value={counts.active} tone="done" />
-        <KpiCard label="Desativadas" value={counts.inactive} tone={counts.inactive > 0 ? 'skip' : undefined} />
+        <KpiCard
+          label="Contas visíveis"
+          value={kpis.visible}
+          sub={hasActiveFilter ? `de ${totalAll} no total` : undefined}
+        />
+        <KpiCard label="Ativas" value={kpis.active} tone="done" />
+        <KpiCard
+          label="Desativadas"
+          value={kpis.inactive}
+          tone={kpis.inactive > 0 ? 'skip' : undefined}
+        />
         <KpiCard
           label={isAdmin ? 'Personais ativos' : 'Alunos ativos'}
-          value={
-            accounts.filter((a) => a.active && a.role === (isAdmin ? 'PERSONAL' : 'TRAINEE'))
-              .length
-          }
+          value={isAdmin ? kpis.activePersonal : kpis.activeTrainee}
         />
       </div>
 
@@ -274,27 +259,25 @@ export function AccountManagementPanel({
           </div>
         )}
 
+        {oneTimePassword.notice && (
+          <OneTimePasswordBanner
+            notice={oneTimePassword.notice}
+            onToggleReveal={oneTimePassword.toggleReveal}
+            onMarkCopied={oneTimePassword.markCopied}
+            onConfirmCopied={oneTimePassword.confirmCopied}
+          />
+        )}
+
         {banner && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-done/40 bg-done-bg p-4 text-sm font-bold text-done-ink">
-            <span className="select-text break-words">{banner.message}</span>
-            <div className="flex shrink-0 items-center gap-2">
-              {banner.copyValue && (
-                <button
-                  type="button"
-                  onClick={() => void copyBannerValue(banner.copyValue!)}
-                  className="rounded-xl border border-done/40 bg-paper px-3 py-1.5 text-xs font-extrabold text-ink"
-                >
-                  {copiedBanner ? '✓ Copiado' : (banner.copyLabel ?? 'Copiar')}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setBanner(null)}
-                className="text-xs font-extrabold underline"
-              >
-                fechar
-              </button>
-            </div>
+            <span className="select-text break-words">{banner}</span>
+            <button
+              type="button"
+              onClick={() => setBanner(null)}
+              className="shrink-0 text-xs font-extrabold underline"
+            >
+              fechar
+            </button>
           </div>
         )}
 
@@ -306,9 +289,12 @@ export function AccountManagementPanel({
               setIsCreating(false);
               await loadAccounts();
               onAccountsChanged?.();
-              showBanner({
-                message: `Conta criada: ${created.name} (@${created.username} · ${roleLabel(created.role)}). Senha temporária: ${temporaryPassword}`,
-                copyValue: `Acesso Ritmo\nApelido: @${created.username}\nSenha temporária: ${temporaryPassword}`,
+              setErrorMessage(null);
+              setBanner(null);
+              oneTimePassword.show({
+                headline: `Conta criada: ${created.name} (@${created.username} · ${roleLabel(created.role)})`,
+                username: created.username,
+                temporaryPassword,
                 copyLabel: 'Copiar acesso',
               });
             }}
@@ -321,10 +307,10 @@ export function AccountManagementPanel({
             <input
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder="🔍 Buscar por nome, @apelido ou final do CPF"
+              placeholder="Buscar por nome, @apelido ou final do CPF"
               className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none"
             />
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {(
                 [
                   { value: 'all', label: 'Todos' },
@@ -345,6 +331,19 @@ export function AccountManagementPanel({
                   {opt.label}
                 </button>
               ))}
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchText('');
+                    setStatusFilter('all');
+                    setRoleFilter('ALL');
+                  }}
+                  className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-extrabold text-muted hover:text-ink"
+                >
+                  Limpar
+                </button>
+              )}
             </div>
           </div>
 
@@ -388,9 +387,17 @@ export function AccountManagementPanel({
                 isAdmin={isAdmin}
                 isSelf={account.id === user?.userId}
                 onUpdated={handleAccountUpdated}
-                onFeedback={(message, copyValue, copyLabel) =>
-                  showBanner({ message, copyValue, copyLabel })
-                }
+                onFeedback={(message) => showBanner(message)}
+                onTemporaryPasswordIssued={(target, temporaryPassword) => {
+                  setErrorMessage(null);
+                  setBanner(null);
+                  oneTimePassword.show({
+                    headline: `Senha de ${target.name} redefinida`,
+                    username: target.username,
+                    temporaryPassword,
+                    copyLabel: 'Copiar acesso',
+                  });
+                }}
                 onError={showError}
               />
             ))}
@@ -409,8 +416,9 @@ export function AccountManagementPanel({
             <span className="font-display text-lg font-extrabold tracking-[0.18em] text-brand">
               RITMO
             </span>
-            <span className="hidden rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-on-inverse sm:inline-block">
-              {isAdmin ? '🛡️ Administração' : '🛎️ Portaria'}
+            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-on-inverse sm:inline-flex">
+              <NavIcon name={isAdmin ? 'shield' : 'reception'} className="h-3.5 w-3.5" />
+              <span>{isAdmin ? 'Administração' : 'Portaria'}</span>
             </span>
           </div>
 
@@ -421,18 +429,19 @@ export function AccountManagementPanel({
                 type="button"
                 disabled={switching}
                 onClick={() => void handleSwitch(p.role)}
-                className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-on-inverse transition hover:bg-white/15 active:scale-95 disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-on-inverse transition hover:bg-white/15 active:scale-95 disabled:opacity-50"
               >
-                ⇄ {roleLabel(p.role)}
+                <NavIcon name="switch" className="h-3.5 w-3.5" />
+                <span>{roleLabel(p.role)}</span>
               </button>
             ))}
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm transition hover:bg-white/15 active:scale-90"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-on-inverse transition hover:bg-white/15 active:scale-90"
             >
-              {isDark ? '☀️' : '🌙'}
+              <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
             </button>
             <div className="hidden text-right sm:block">
               <p className="text-xs font-extrabold leading-tight">{user?.name}</p>
@@ -440,7 +449,10 @@ export function AccountManagementPanel({
             </div>
             <button
               type="button"
-              onClick={() => void logout()}
+              onClick={() => {
+                dismissOneTimePassword();
+                void logout();
+              }}
               className="shrink-0 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-on-inverse transition hover:bg-white/15 active:scale-95"
             >
               Sair
@@ -466,6 +478,7 @@ export function AccountManagementPanel({
             type="button"
             onClick={() => {
               setErrorMessage(null);
+              dismissOneTimePassword();
               setIsCreating((open) => !open);
             }}
             className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
@@ -487,10 +500,12 @@ export function AccountManagementPanel({
 function KpiCard({
   label,
   value,
+  sub,
   tone,
 }: {
   label: string;
   value: number;
+  sub?: string;
   tone?: 'done' | 'skip';
 }) {
   const toneClass =
@@ -501,7 +516,10 @@ function KpiCard({
         : 'text-ink';
   return (
     <div className="rounded-2xl border border-line bg-card px-4 py-3.5">
-      <p className={`font-display text-2xl font-extrabold ${toneClass}`}>{value}</p>
+      <div className="flex items-baseline gap-1.5">
+        <p className={`font-display text-2xl font-extrabold ${toneClass}`}>{value}</p>
+        {sub && <span className="text-[11px] font-bold text-muted2">{sub}</span>}
+      </div>
       <p className="mt-0.5 text-xs font-bold text-muted2">{label}</p>
     </div>
   );
@@ -522,7 +540,7 @@ function CreateAccountForm({
   const [username, setUsername] = useState('');
   const usernameTouchedRef = useRef(false);
   const [password, setPassword] = useState(() => generateStrongPassword());
-  const [showPassword, setShowPassword] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -564,16 +582,19 @@ function CreateAccountForm({
 
     setIsSaving(true);
     setFormError(null);
+    const issuedPassword = password;
     try {
       const targetRole: Role = isAdmin ? role : 'TRAINEE';
       const created = await usersApi.createUser({
         name: trimmedName,
         cpf,
-        password,
+        password: issuedPassword,
         role: targetRole,
         ...(cleanUsername ? { username: cleanUsername } : {}),
       });
-      await onCreated(created, password);
+      setPassword('');
+      setShowPassword(false);
+      await onCreated(created, issuedPassword);
     } catch (error) {
       setFormError(describeError(error, 'Não foi possível criar a conta.'));
     } finally {
@@ -613,7 +634,7 @@ function CreateAccountForm({
                     : 'border-line bg-paper text-muted hover:text-ink'
                 }`}
               >
-                <span>{opt.icon}</span>
+                <NavIcon name={opt.icon} className="h-3.5 w-3.5" />
                 <span>{opt.label}</span>
               </button>
             ))}
@@ -704,6 +725,7 @@ function CreateAccountForm({
           </div>
           <input
             type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Mín. 8 chars (letra, número e especial)"
@@ -747,13 +769,15 @@ function AccountRow({
   isSelf,
   onUpdated,
   onFeedback,
+  onTemporaryPasswordIssued,
   onError,
 }: {
   account: UserSummary;
   isAdmin: boolean;
   isSelf: boolean;
   onUpdated: (updated: UserSummary) => void;
-  onFeedback: (message: string, copyValue?: string, copyLabel?: string) => void;
+  onFeedback: (message: string) => void;
+  onTemporaryPasswordIssued: (target: UserSummary, temporaryPassword: string) => void;
   onError: (message: string | null) => void;
 }) {
   const [action, setAction] = useState<null | 'edit' | 'reset' | 'toggle'>(null);
@@ -761,6 +785,7 @@ function AccountRow({
   const [editUsername, setEditUsername] = useState(account.username);
   const [editCpf, setEditCpf] = useState('');
   const [resetPassword, setResetPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [rowError, setRowError] = useState<string | null>(null);
 
@@ -817,17 +842,14 @@ function AccountRow({
     }
     setBusy(true);
     reportRowError(null);
+    const handed = resetPassword;
     try {
-      const res = await usersApi.resetPassword(account.id, resetPassword);
+      const res = await usersApi.resetPassword(account.id, handed);
       onUpdated(res.user);
-      const handed = resetPassword;
       setResetPassword('');
+      setShowResetPassword(false);
       setAction(null);
-      onFeedback(
-        `Senha de ${account.name} redefinida! Senha temporária: ${handed} (troca obrigatória no próximo acesso).`,
-        handed,
-        'Copiar senha',
-      );
+      onTemporaryPasswordIssued(res.user, handed);
     } catch (error) {
       reportRowError(describeError(error, 'Não foi possível redefinir a senha.'));
     } finally {
@@ -918,7 +940,7 @@ function AccountRow({
               }}
               className="rounded-xl border border-line bg-paper px-3 py-1.5 text-xs font-extrabold text-ink hover:border-brand"
             >
-              ✏️ Editar
+              Editar
             </button>
           )}
           {canReset && (
@@ -926,12 +948,15 @@ function AccountRow({
               type="button"
               onClick={() => {
                 reportRowError(null);
-                setResetPassword(generateStrongPassword());
+                setShowResetPassword(false);
+                setResetPassword((prev) =>
+                  action === 'reset' ? '' : prev || generateStrongPassword(),
+                );
                 setAction((prev) => (prev === 'reset' ? null : 'reset'));
               }}
               className="rounded-xl border border-line bg-paper px-3 py-1.5 text-xs font-extrabold text-ink hover:border-brand"
             >
-              🔑 Senha
+              Senha
             </button>
           )}
           {canDeactivate && (
@@ -943,7 +968,7 @@ function AccountRow({
               }}
               className="rounded-xl border border-line bg-paper px-3 py-1.5 text-xs font-extrabold text-skip hover:border-skip"
             >
-              ⛔ Desativar
+              Desativar
             </button>
           )}
           {canReactivate && (
@@ -955,7 +980,7 @@ function AccountRow({
               }}
               className="rounded-xl border border-done bg-done-bg px-3 py-1.5 text-xs font-extrabold text-done-ink"
             >
-              ✅ Reativar
+              Reativar
             </button>
           )}
           {!account.active && !canReactivate && !isAdmin && account.role === 'PERSONAL' && (
@@ -1039,19 +1064,29 @@ function AccountRow({
             <p className="text-xs font-extrabold uppercase tracking-wide text-muted">
               Redefinir senha temporária
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setRowError(null);
-                setResetPassword(generateStrongPassword());
-              }}
-              className="text-xs font-extrabold text-brand-ink hover:underline"
-            >
-              Gerar outra
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setRowError(null);
+                  setResetPassword(generateStrongPassword());
+                }}
+                className="text-xs font-extrabold text-brand-ink hover:underline"
+              >
+                Gerar outra
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowResetPassword((v) => !v)}
+                className="text-xs font-extrabold text-muted hover:text-ink"
+              >
+                {showResetPassword ? 'Ocultar' : 'Mostrar'}
+              </button>
+            </div>
           </div>
           <input
-            type="text"
+            type={showResetPassword ? 'text' : 'password'}
+            autoComplete="new-password"
             value={resetPassword}
             onChange={(e) => {
               setRowError(null);
@@ -1073,6 +1108,8 @@ function AccountRow({
               type="button"
               onClick={() => {
                 setRowError(null);
+                setResetPassword('');
+                setShowResetPassword(false);
                 setAction(null);
               }}
               className="rounded-xl border border-line px-3 py-1.5 text-xs font-extrabold text-muted"

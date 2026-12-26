@@ -19,6 +19,7 @@ import {
 } from '@/lib/exercicios/modo';
 import type { RascunhoExercicio } from '@/lib/offline/rascunho';
 import { StatusBadge, STATUS_COLOR } from '@/components/ui/status-badge';
+import { resolveExerciseSetProgress } from '@/lib/workout/set-progress';
 import { AlternativesModal } from './alternatives-modal';
 import { SkipModal } from './skip-modal';
 import { triggerHaptic } from '@/lib/haptics';
@@ -27,33 +28,51 @@ import { unlockAudio } from '@/lib/audio';
 const STRIPE =
   'repeating-linear-gradient(135deg,rgb(var(--color-chip)) 0 6px,rgb(var(--color-line)) 6px 12px)';
 
-type SetRow = { weight: string; reps: string };
+type SetRow = { weight: string; reps: string; done: boolean };
 
 /**
- * Linhas de série iniciais: do log (se houver) ou N linhas conforme o treino,
- * já com a carga sugerida pela "última vez" quando existir.
+ * Linhas de série iniciais: preserva sempre o número de séries prescritas (`item.sets`),
+ * marcando `done: true` SOMENTE nas séries efetivamente salvas no log (nunca na sugestão de carga).
  */
 function initialRows(
   item: TodayExercise,
   log?: WorkoutExerciseLog,
   suggestedWeight?: number | null,
 ): SetRow[] {
-  if (log?.sets && log.sets.length) {
-    return log.sets.map((s) => ({
-      weight: s.weight != null ? String(s.weight) : '',
-      reps: s.reps != null ? String(s.reps) : '',
-    }));
-  }
-  const n = Math.max(1, item.sets);
-  return Array.from({ length: n }, () => ({
-    weight:
-      log?.loadUsed != null
-        ? String(log.loadUsed)
-        : suggestedWeight != null
-          ? String(suggestedWeight)
-          : '',
-    reps: '',
-  }));
+  const prescribedCount = Math.max(1, item.sets);
+  const savedByNumber = new Map(
+    (log?.sets ?? []).map((s) => [s.setNumber, s]),
+  );
+  const maxSavedNumber = log?.sets?.length
+    ? Math.max(...log.sets.map((s) => s.setNumber))
+    : 0;
+  const totalRows = Math.max(prescribedCount, maxSavedNumber);
+  const fallbackWeight =
+    log?.loadUsed != null
+      ? String(log.loadUsed)
+      : suggestedWeight != null
+        ? String(suggestedWeight)
+        : '';
+
+  return Array.from({ length: totalRows }, (_, idx) => {
+    const saved = savedByNumber.get(idx + 1);
+    if (saved) {
+      return {
+        weight: saved.weight != null ? String(saved.weight) : fallbackWeight,
+        reps: saved.reps != null ? String(saved.reps) : '',
+        done: true,
+      };
+    }
+    const legacyDone =
+      !log?.sets?.length &&
+      (log?.status === 'DONE' || log?.status === 'REPLACED') &&
+      idx < (log.setsCompleted ?? prescribedCount);
+    return {
+      weight: fallbackWeight,
+      reps: '',
+      done: legacyDone,
+    };
+  });
 }
 
 /** Aceita tanto "42.5" quanto "42,5" (teclado numérico pt-BR) e rejeita NaN/negativos. */
@@ -70,14 +89,17 @@ function parseNonNegativeInt(raw: string): number | undefined {
   return value === undefined ? undefined : Math.round(value);
 }
 
-function toSets(rows: SetRow[]): SetLogInput[] {
+/** Envia ao servidor SOMENTE as séries efetivamente concluídas/registradas pelo aluno. */
+function toCompletedSets(rows: SetRow[]): SetLogInput[] {
   return rows
     .map((r, i) => ({
+      done: r.done,
       setNumber: i + 1,
       weight: parseDecimal(r.weight),
       reps: parseNonNegativeInt(r.reps),
     }))
-    .filter((s) => s.weight !== undefined || s.reps !== undefined);
+    .filter((s) => s.done)
+    .map(({ setNumber, weight, reps }) => ({ setNumber, weight, reps }));
 }
 
 export function ExerciseCard({
@@ -116,9 +138,15 @@ export function ExerciseCard({
   const ehTempo = item.mode === 'TIME';
 
   // E13 — o rascunho vence: ele é mais NOVO que o log
-  const [rows, setRows] = useState<SetRow[]>(
-    () => rascunho?.linhas ?? initialRows(item, log, lastPerformance?.suggestedWeight),
-  );
+  const [rows, setRows] = useState<SetRow[]>(() => {
+    const base = initialRows(item, log, lastPerformance?.suggestedWeight);
+    if (!rascunho?.linhas) return base;
+    return rascunho.linhas.map((linha, idx) => ({
+      weight: linha.weight,
+      reps: linha.reps,
+      done: linha.done ?? base[idx]?.done ?? false,
+    }));
+  });
 
   // E10 — no modo TIME o registro é um bloco de minutos
   const [minutos, setMinutos] = useState<string>(() => {
@@ -138,6 +166,14 @@ export function ExerciseCard({
   // Só persiste no onBlur quando houve digitação real, sem bloquear cliques em botões.
   const dirtyRef = useRef(false);
 
+  const completedSetsCount = rows.filter((r) => r.done).length;
+  const setProgress = resolveExerciseSetProgress({
+    mode: item.mode,
+    prescribedSets: item.sets,
+    completedSets: ehTempo ? (log?.status === 'DONE' ? 1 : 0) : completedSetsCount,
+    currentStatus: log?.status,
+  });
+
   const status = log?.status;
   const bar = status ? STATUS_COLOR[status].fg : 'transparent';
 
@@ -153,7 +189,7 @@ export function ExerciseCard({
           : null))
       : replaced;
 
-  // carga/séries derivadas das linhas (aceita overrides para evitar closures obsoletas)
+  // carga/séries derivadas das linhas concluídas (aceita overrides para evitar closures obsoletas)
   function buildCommon(overrides?: {
     rows?: SetRow[];
     minutos?: string;
@@ -171,14 +207,25 @@ export function ExerciseCard({
         note: currentNote.trim() || undefined,
       };
     }
-    const sets = toSets(currentRows);
+    const sets = toCompletedSets(currentRows);
     const weights = sets.map((s) => s.weight).filter((w): w is number => w !== undefined);
     return {
       sets,
       loadUsed: weights.length ? Math.max(...weights) : undefined,
-      setsCompleted: sets.length ? sets.length : undefined,
+      setsCompleted: sets.length,
       note: currentNote.trim() || undefined,
     };
+  }
+
+  function resolveNextStatus(nextRows: SetRow[]) {
+    if (status === 'SKIPPED' || status === 'REPLACED') return status;
+    const progress = resolveExerciseSetProgress({
+      mode: item.mode,
+      prescribedSets: item.sets,
+      completedSets: nextRows.filter((r) => r.done).length,
+      currentStatus: status,
+    });
+    return progress.resolvedStatus ?? 'IN_PROGRESS';
   }
 
   async function mark(
@@ -208,9 +255,11 @@ export function ExerciseCard({
   ) {
     if (disabled || !status) return;
     if (status === 'REPLACED' && !effectiveActualExerciseId) return;
+    const nextRows = overrides?.rows ?? rows;
+    const nextStatus = ehTempo ? status : resolveNextStatus(nextRows);
     return mark(
       {
-        status,
+        status: nextStatus,
         ...buildCommon(overrides),
         actualExerciseId: effectiveActualExerciseId,
       },
@@ -291,28 +340,74 @@ export function ExerciseCard({
     void persist({ rows: nextRows }, { silent: true });
   }
 
-  /** "Feito ✓" numa série: salva, vibra e dispara o timer de descanso. */
-  function completeSet(i: number) {
+  /**
+   * "✓" numa série: alterna conclusão daquela série específica.
+   * O exercício só passa a `DONE` quando TODAS as séries prescritas estiverem registradas;
+   * antes disso fica `IN_PROGRESS` com progresso proporcional (ex.: 1/3).
+   */
+  function toggleSetCompletion(i: number) {
     if (disabled) return;
     unlockAudio();
-    triggerHaptic('success');
     const r = rows[i];
-    let nextRows = rows;
-    if (!r.reps.trim()) {
-      const defaultReps = String((item.reps ?? '').split(/[^\d]/)[0] || '');
-      nextRows = rows.map((row, rowIdx) =>
-        rowIdx === i ? { ...row, reps: defaultReps } : row,
+    const willBeDone = !r.done;
+    triggerHaptic(willBeDone ? 'success' : 'light');
+
+    const defaultReps = String((item.reps ?? '').split(/[^\d]/)[0] || '');
+    const nextRows = rows.map((row, rowIdx) => {
+      if (rowIdx !== i) return row;
+      return {
+        ...row,
+        reps: willBeDone && !row.reps.trim() ? defaultReps : row.reps,
+        done: willBeDone,
+      };
+    });
+    setRows(nextRows);
+    onRascunho?.(item.id, { linhas: nextRows });
+
+    const nextPendingIdx = nextRows.findIndex((row) => !row.done);
+    if (nextPendingIdx >= 0) setActiveRowIdx(nextPendingIdx);
+
+    const nextStatus = resolveNextStatus(nextRows);
+    void mark(
+      {
+        status: nextStatus,
+        ...buildCommon({ rows: nextRows }),
+        actualExerciseId: effectiveActualExerciseId,
+      },
+      { silent: true },
+    );
+
+    if (willBeDone) {
+      const doneNow = nextRows.filter((row) => row.done).length;
+      onTimer?.(
+        item.restSeconds,
+        `Descanso · Série ${doneNow}/${Math.max(1, item.sets)}`,
       );
-      setRows(nextRows);
-      onRascunho?.(item.id, { linhas: nextRows });
     }
-    void (status
-      ? persist({ rows: nextRows }, { silent: true })
-      : mark({ status: 'DONE', ...buildCommon({ rows: nextRows }) }, { silent: true }));
-    onTimer?.(item.restSeconds, `Descanso · Série ${i + 1}/${nextRows.length}`);
   }
 
-  const filledCount = rows.filter((r) => r.weight.trim() || r.reps.trim()).length;
+  function handlePrimaryAction() {
+    if (disabled) return;
+    setReplaced(null);
+    setOpen(true);
+
+    if (ehTempo) {
+      void mark({ status: 'DONE', ...buildCommon() });
+      return;
+    }
+
+    // No modo REPS, nunca conclui o exercício antes de registrar todas as séries.
+    const nextPendingIdx = rows.findIndex((row) => !row.done);
+    if (nextPendingIdx >= 0 && !setProgress.isAllSetsDone) {
+      toggleSetCompletion(nextPendingIdx);
+      return;
+    }
+
+    void mark({ status: 'DONE', ...buildCommon() });
+  }
+
+  const badgeLabel =
+    status === 'IN_PROGRESS' && !ehTempo ? setProgress.progressLabel : undefined;
 
   return (
     <div
@@ -341,7 +436,7 @@ export function ExerciseCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <Link href={`/treino/exercicio/${item.exercise.id}`}>
-              <p className="text-[16px] font-extrabold capitalize leading-tight text-ink">
+              <p className="text-[16px] font-extrabold leading-tight text-ink">
                 {nomeExercicio(item.exercise)}
               </p>
             </Link>
@@ -351,19 +446,38 @@ export function ExerciseCard({
                   ⏳
                 </span>
               )}
-              {status && <StatusBadge status={status} />}
+              {status && <StatusBadge status={status} label={badgeLabel} />}
             </div>
           </div>
           <p className="mt-1 text-[13px] font-semibold text-muted2">
             {descrevePrescricao(item)}
             {item.restSeconds ? ` · ${item.restSeconds}s desc.` : ''}
-            <span className="capitalize"> · {equipamentoExercicio(item.exercise)}</span>
+            <span> · {equipamentoExercicio(item.exercise)}</span>
           </p>
+          {!ehTempo && status === 'IN_PROGRESS' && (
+            <div className="mt-1.5 flex items-center gap-2">
+              <div
+                className="h-1.5 flex-1 overflow-hidden rounded-full bg-chip"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={setProgress.prescribedSets}
+                aria-valuenow={setProgress.completedSets}
+              >
+                <div
+                  className="h-full rounded-full bg-gold transition-all"
+                  style={{ width: `${setProgress.percentage}%` }}
+                />
+              </div>
+              <span className="text-[11px] font-extrabold tabular-nums text-gold">
+                {setProgress.progressLabel} séries
+              </span>
+            </div>
+          )}
           {lastPerformance && <LastPerformanceLine lastPerformance={lastPerformance} isTimeMode={ehTempo} />}
           {(effectiveReplaced || (status === 'REPLACED' && effectiveActualExerciseId)) && (
             <p className="mt-1 text-xs font-bold text-replace">
               ⇄ trocado por{' '}
-              <span className="capitalize">
+              <span>
                 {effectiveReplaced ? nomeExercicio(effectiveReplaced) : 'exercício substituto'}
               </span>
             </p>
@@ -378,13 +492,11 @@ export function ExerciseCard({
           active={status === 'DONE'}
           disabled={disabled || saving}
           className="flex-1 whitespace-nowrap px-2 py-3 text-sm font-extrabold"
-          onClick={() => {
-            setReplaced(null);
-            setOpen(true);
-            void mark({ status: 'DONE', ...buildCommon() });
-          }}
+          onClick={handlePrimaryAction}
         >
-          ✓ Feito
+          {ehTempo || setProgress.isAllSetsDone
+            ? '✓ Feito'
+            : `✓ Série ${Math.min(completedSetsCount + 1, setProgress.prescribedSets)}/${setProgress.prescribedSets}`}
         </Button>
         <Button
           variant="skip"
@@ -426,7 +538,7 @@ export function ExerciseCard({
             ? '▲ Ocultar séries'
             : ehTempo
               ? `▼ Tempo${minutos ? ` (${minutos} min)` : ''} / observação`
-              : `▼ Séries${filledCount ? ` (${filledCount}/${rows.length})` : ''} / observação`}
+              : `▼ Séries (${setProgress.progressLabel}) / observação`}
         </span>
       </button>
 
@@ -570,12 +682,21 @@ export function ExerciseCard({
                     />
                     <button
                       type="button"
-                      onClick={() => completeSet(i)}
+                      onClick={() => toggleSetCompletion(i)}
                       disabled={disabled}
-                      aria-label={`Concluir série ${i + 1} e descansar`}
-                      title="Concluir série e iniciar descanso"
+                      aria-pressed={r.done}
+                      aria-label={
+                        r.done
+                          ? `Desmarcar série ${i + 1}`
+                          : `Concluir série ${i + 1} e descansar`
+                      }
+                      title={
+                        r.done
+                          ? 'Série registrada — toque para desmarcar'
+                          : 'Concluir série e iniciar descanso'
+                      }
                       className={`h-11 w-full rounded-xl text-base font-extrabold transition active:scale-95 disabled:opacity-40 ${
-                        r.weight.trim() || r.reps.trim()
+                        r.done
                           ? 'bg-done-bg text-done-ink border border-done/40 shadow-sm'
                           : 'bg-chip text-muted'
                       }`}
@@ -608,7 +729,7 @@ export function ExerciseCard({
                 onClick={() => {
                   if (disabled) return;
                   triggerHaptic('light');
-                  const nextRows = [...rows, { weight: '', reps: '' }];
+                  const nextRows = [...rows, { weight: '', reps: '', done: false }];
                   setRows(nextRows);
                   onRascunho?.(item.id, { linhas: nextRows });
                   setActiveRowIdx(nextRows.length - 1);

@@ -26,6 +26,7 @@ const CHAVE = 'atual'; // só existe UMA sessão em andamento por vez
 export interface LinhaSerie {
   weight: string;
   reps: string;
+  done?: boolean;
 }
 
 export interface RascunhoExercicio {

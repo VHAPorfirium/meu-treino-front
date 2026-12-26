@@ -99,7 +99,11 @@ export default function HistoricoPage() {
   const completedEntriesOfMonth = entriesOfMonth.filter((historyEntry) => historyEntry.completed);
   const doneExercisesOfMonth = completedEntriesOfMonth.reduce(
     (sum, historyEntry) =>
-      sum + historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status !== 'SKIPPED').length,
+      sum +
+      historyEntry.exerciseLogs.filter(
+        (exerciseLog) =>
+          exerciseLog.status === 'DONE' || exerciseLog.status === 'REPLACED',
+      ).length,
     0,
   );
 
@@ -258,11 +262,22 @@ function HistoryEntryCard({
   onToggle: () => void;
 }) {
   const entryDate = new Date(historyEntry.date);
-  const performedCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status !== 'SKIPPED').length;
-  const skippedCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'SKIPPED').length;
-  const replacedCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'REPLACED').length;
+  const performedCount = historyEntry.exerciseLogs.filter(
+    (exerciseLog) =>
+      exerciseLog.status === 'DONE' || exerciseLog.status === 'REPLACED',
+  ).length;
+  const inProgressCount = historyEntry.exerciseLogs.filter(
+    (exerciseLog) => exerciseLog.status === 'IN_PROGRESS',
+  ).length;
+  const skippedCount = historyEntry.exerciseLogs.filter(
+    (exerciseLog) => exerciseLog.status === 'SKIPPED',
+  ).length;
+  const replacedCount = historyEntry.exerciseLogs.filter(
+    (exerciseLog) => exerciseLog.status === 'REPLACED',
+  ).length;
   const summaryParts = [
-    `${historyEntry.exerciseLogs.length} exercício${historyEntry.exerciseLogs.length === 1 ? '' : 's'}`,
+    `${performedCount}/${historyEntry.exerciseLogs.length} concluído${performedCount === 1 ? '' : 's'}`,
+    inProgressCount ? `${inProgressCount} parcial${inProgressCount > 1 ? 'is' : ''}` : '',
     skippedCount ? `${skippedCount} pulado${skippedCount > 1 ? 's' : ''}` : '',
     replacedCount ? `${replacedCount} trocado${replacedCount > 1 ? 's' : ''}` : '',
   ].filter(Boolean);
@@ -282,7 +297,7 @@ function HistoryEntryCard({
             {historyEntry.completed ? summaryParts.join(' · ') : 'Em aberto'}
           </span>
         </span>
-        <Pill tone={!historyEntry.completed ? 'neutral' : skippedCount ? 'skip' : 'done'}>
+        <Pill tone={!historyEntry.completed ? 'neutral' : skippedCount || inProgressCount ? 'skip' : 'done'}>
           {performedCount}/{historyEntry.exerciseLogs.length}
         </Pill>
       </button>
@@ -291,7 +306,7 @@ function HistoryEntryCard({
         <div className="space-y-1.5 border-t border-line px-3 py-2.5">
           {historyEntry.exerciseLogs.map((exerciseLog) => (
             <div key={exerciseLog.id} className="flex items-center justify-between gap-2 text-sm">
-              <span className="min-w-0 flex-1 truncate capitalize text-ink2">
+              <span className="min-w-0 flex-1 truncate text-ink2">
                 {exerciseLog.status === 'REPLACED' && exerciseLog.actualExercise
                   ? `${nomeExercicio(exerciseLog.workoutExercise.exercise)} → ${nomeExercicio(exerciseLog.actualExercise)}`
                   : nomeExercicio(exerciseLog.workoutExercise.exercise)}
@@ -308,7 +323,7 @@ function HistoryEntryCard({
             .filter((exerciseLog) => exerciseLog.note)
             .map((exerciseLog) => (
               <p key={`note-${exerciseLog.id}`} className="border-l-[3px] border-skip pl-3 text-xs text-muted">
-                “{exerciseLog.note}” — <span className="capitalize">{nomeExercicio(exerciseLog.workoutExercise.exercise)}</span>
+                “{exerciseLog.note}” — <span>{nomeExercicio(exerciseLog.workoutExercise.exercise)}</span>
               </p>
             ))}
         </div>

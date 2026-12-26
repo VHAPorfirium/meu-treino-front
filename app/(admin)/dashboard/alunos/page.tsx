@@ -32,10 +32,20 @@ import {
 } from '@/lib/programs/achievement-summary';
 import { PageHead } from '@/components/dashboard/page-head';
 import { TraineeAvatar } from '@/components/dashboard/trainee-avatar';
+import {
+  BroadcastNotePanel,
+  CreateTraineeDirectForm,
+  ImportTraineesCsvPanel,
+} from '@/components/dashboard/trainee-portfolio-panels';
 import { StatTile } from '@/components/trainee/stat-tile';
+import {
+  OneTimePasswordBanner,
+  useOneTimePassword,
+} from '@/components/ui/one-time-password-banner';
 import { ProgressPhotoImage } from '@/components/ui/progress-photo-image';
 
 type ProfileTab = 'summary' | 'workouts' | 'notes' | 'photos' | 'achievements';
+type ActivePortfolioPanel = 'none' | 'create' | 'link' | 'import' | 'broadcast';
 
 const PROFILE_TABS: { value: ProfileTab; label: string }[] = [
   { value: 'summary', label: 'Resumo' },
@@ -96,7 +106,7 @@ function describeTraineeStatus(
   return { text: 'Sem programa', isWarning: false };
 }
 
-/** Carteira do Personal: alunos vinculados, convites por @apelido e acompanhamento. */
+/** Carteira do Personal: cadastro direto, CSV, recado em massa, convites por @apelido e acompanhamento. */
 export default function AlunosPage() {
   const [trainees, setTrainees] = useState<UserSummary[]>([]);
   const [loadingPortfolio, setLoadingPortfolio] = useState(true);
@@ -105,20 +115,29 @@ export default function AlunosPage() {
   const [attentionItems, setAttentionItems] = useState<AttentionItem[]>([]);
   const [selectedTrainee, setSelectedTrainee] = useState<UserSummary | null>(null);
   const [searchText, setSearchText] = useState('');
-  const [isLinkingTrainee, setIsLinkingTrainee] = useState(false);
+  const [activePanel, setActivePanel] = useState<ActivePortfolioPanel>('none');
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [cancelingLinkId, setCancelingLinkId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const oneTimePassword = useOneTimePassword();
+  const dismissOneTimePassword = oneTimePassword.dismiss;
 
   const showError = useCallback((message: string | null) => {
     setErrorMessage(message);
     if (message) setSuccessBanner(null);
   }, []);
 
-  const showSuccess = useCallback((message: string | null) => {
-    setSuccessBanner(message);
-    if (message) setErrorMessage(null);
-  }, []);
+  const showSuccess = useCallback(
+    (message: string | null) => {
+      setSuccessBanner(message);
+      if (message) {
+        setErrorMessage(null);
+        dismissOneTimePassword();
+      }
+    },
+    [dismissOneTimePassword],
+  );
 
   const loadPortfolio = useCallback(async (traineeIdToSelect?: string) => {
     setLoadingPortfolio(true);
@@ -191,6 +210,27 @@ export default function AlunosPage() {
     }
   }
 
+  async function handleExportCsv() {
+    if (exportingCsv) return;
+    setExportingCsv(true);
+    showError(null);
+    try {
+      await usersApi.exportCsv();
+    } catch (error) {
+      showError(
+        describeErrorMessage(error, 'Não foi possível exportar os alunos em CSV.'),
+      );
+    } finally {
+      setExportingCsv(false);
+    }
+  }
+
+  function togglePanel(panel: ActivePortfolioPanel) {
+    showError(null);
+    dismissOneTimePassword();
+    setActivePanel((current) => (current === panel ? 'none' : panel));
+  }
+
   const normalizedQuery = searchText.trim().toLocaleLowerCase('pt-BR');
   const visibleTrainees = trainees.filter(
     (trainee) =>
@@ -210,6 +250,7 @@ export default function AlunosPage() {
               onClick={() => {
                 showError(null);
                 showSuccess(null);
+                dismissOneTimePassword();
                 // Invalida o cache de 60s de usuários para refletir novos alunos aceitos na hora
                 limparCache('users:');
                 void loadPortfolio().catch((error) =>
@@ -225,19 +266,57 @@ export default function AlunosPage() {
               }}
               aria-label="Atualizar lista de alunos e convites"
               title="Atualizar lista de alunos e convites"
-              className="rounded-xl border border-line bg-card px-3 py-2.5 text-sm font-extrabold text-ink transition active:scale-95"
+              className="rounded-xl border border-line bg-card px-3 py-2 text-sm font-extrabold text-ink transition active:scale-95"
             >
               ↻
             </button>
             <button
               type="button"
-              onClick={() => {
-                showError(null);
-                setIsLinkingTrainee((isOpen) => !isOpen);
-              }}
-              className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand"
+              onClick={() => togglePanel('broadcast')}
+              className={`rounded-xl px-3.5 py-2 text-xs font-extrabold sm:text-sm ${
+                activePanel === 'broadcast'
+                  ? 'bg-inverse text-on-inverse'
+                  : 'border border-line bg-card text-ink'
+              }`}
             >
-              {isLinkingTrainee ? 'Fechar convite' : '＋ Vincular aluno'}
+              📣 Recado em massa
+            </button>
+            <button
+              type="button"
+              onClick={() => togglePanel('import')}
+              className={`rounded-xl px-3.5 py-2 text-xs font-extrabold sm:text-sm ${
+                activePanel === 'import'
+                  ? 'bg-inverse text-on-inverse'
+                  : 'border border-line bg-card text-ink'
+              }`}
+            >
+              ⬆ Importar CSV
+            </button>
+            <button
+              type="button"
+              disabled={exportingCsv}
+              onClick={() => void handleExportCsv()}
+              className="rounded-xl border border-line bg-card px-3.5 py-2 text-xs font-extrabold text-ink disabled:opacity-60 sm:text-sm"
+            >
+              {exportingCsv ? 'Exportando…' : '⬇ Exportar CSV'}
+            </button>
+            <button
+              type="button"
+              onClick={() => togglePanel('link')}
+              className={`rounded-xl px-3.5 py-2 text-xs font-extrabold sm:text-sm ${
+                activePanel === 'link'
+                  ? 'bg-inverse text-on-inverse'
+                  : 'bg-chip text-ink'
+              }`}
+            >
+              {activePanel === 'link' ? 'Fechar convite' : 'Vincular existente'}
+            </button>
+            <button
+              type="button"
+              onClick={() => togglePanel('create')}
+              className="rounded-xl bg-brand px-4 py-2 text-xs font-extrabold text-white shadow-brand sm:text-sm"
+            >
+              {activePanel === 'create' ? 'Fechar' : '＋ Novo aluno'}
             </button>
           </>
         }
@@ -253,20 +332,77 @@ export default function AlunosPage() {
           </p>
         )}
 
-        {successBanner && (
-          <p className="rounded-2xl border border-done/40 bg-done-bg p-3 text-sm font-bold text-done-ink">
-            {successBanner}{' '}
-            <button onClick={() => setSuccessBanner(null)} className="ml-2 underline">
-              fechar
-            </button>
-          </p>
+        {oneTimePassword.notice && (
+          <OneTimePasswordBanner
+            notice={oneTimePassword.notice}
+            onToggleReveal={oneTimePassword.toggleReveal}
+            onMarkCopied={oneTimePassword.markCopied}
+            onConfirmCopied={oneTimePassword.confirmCopied}
+          />
         )}
 
-        {isLinkingTrainee && (
+        {successBanner && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-done/40 bg-done-bg p-3 text-sm font-bold text-done-ink">
+            <span className="select-text">{successBanner}</span>
+            <button
+              type="button"
+              onClick={() => setSuccessBanner(null)}
+              className="underline"
+            >
+              fechar
+            </button>
+          </div>
+        )}
+
+        {activePanel === 'create' && (
+          <CreateTraineeDirectForm
+            onCancel={() => setActivePanel('none')}
+            onCreated={async (created, temporaryPassword) => {
+              setActivePanel('none');
+              setErrorMessage(null);
+              setSuccessBanner(null);
+              oneTimePassword.show({
+                headline: `Aluno cadastrado e vinculado: ${created.name} (@${created.username})`,
+                username: created.username,
+                temporaryPassword,
+                copyLabel: 'Copiar acesso',
+              });
+              limparCache('users:');
+              await loadPortfolio(created.id);
+            }}
+          />
+        )}
+
+        {activePanel === 'import' && (
+          <ImportTraineesCsvPanel
+            onCancel={() => setActivePanel('none')}
+            onImported={async (importRes) => {
+              if (importRes.createdCount > 0) {
+                limparCache('users:');
+                await loadPortfolio(importRes.created[0]?.user.id);
+              }
+            }}
+          />
+        )}
+
+        {activePanel === 'broadcast' && (
+          <BroadcastNotePanel
+            trainees={trainees}
+            onCancel={() => setActivePanel('none')}
+            onSent={(sentCount) => {
+              setActivePanel('none');
+              showSuccess(
+                `Recado enviado com sucesso para ${sentCount} aluno${sentCount === 1 ? '' : 's'}.`,
+              );
+            }}
+          />
+        )}
+
+        {activePanel === 'link' && (
           <LinkTraineeForm
-            onCancel={() => setIsLinkingTrainee(false)}
+            onCancel={() => setActivePanel('none')}
             onRequested={async (createdLink) => {
-              setIsLinkingTrainee(false);
+              setActivePanel('none');
               showSuccess(
                 `Convite enviado para ${createdLink.trainee?.name ?? 'o aluno'} (@${createdLink.trainee?.username ?? ''}). Aguarde a aceitação no app dele.`,
               );
@@ -328,7 +464,7 @@ export default function AlunosPage() {
                   Nenhum aluno vinculado ainda.
                 </p>
                 <p className="text-xs font-semibold text-muted2">
-                  Peça o @apelido do aluno e clique em &ldquo;＋ Vincular aluno&rdquo;.
+                  Clique em &ldquo;＋ Novo aluno&rdquo; para cadastrar, importe via CSV ou use &ldquo;Vincular existente&rdquo;.
                 </p>
               </div>
             )}

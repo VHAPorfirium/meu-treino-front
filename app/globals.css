@@ -17,9 +17,9 @@
 
   --color-ink: 25 21 18;
   --color-ink2: 51 41 31;
-  --color-muted: 94 83 72;
-  --color-muted2: 110 99 88;
-  --color-faint: 169 156 143;
+  --color-muted: 78 68 58;
+  --color-muted2: 94 83 72;
+  --color-faint: 105 94 83;
 
   --color-line: 233 224 214;
   --color-line2: 227 218 208;
@@ -42,7 +42,7 @@
      cronômetro, card de progresso). Use com text-on-inverse — nunca text-white. */
   --color-inverse: 25 21 18;
   --color-on-inverse: 251 247 241;
-  --color-on-inverse-muted: 169 156 143;
+  --color-on-inverse-muted: 192 182 171;
 
   /* Texto sobre os fundos de estado (bg-done / bg-skip / bg-replace) */
   --color-on-done: 255 255 255;
@@ -65,9 +65,9 @@
 
     --color-ink: 245 245 247;
     --color-ink2: 209 209 214;
-    --color-muted: 161 161 166;
-    --color-muted2: 142 142 147;
-    --color-faint: 99 99 102;
+    --color-muted: 186 186 192;
+    --color-muted2: 164 164 171;
+    --color-faint: 148 148 156;
 
     --color-line: 44 44 46;
     --color-line2: 58 58 60;
@@ -87,7 +87,7 @@
 
     --color-inverse: 58 58 60;
     --color-on-inverse: 245 245 247;
-    --color-on-inverse-muted: 174 174 178;
+    --color-on-inverse-muted: 198 198 204;
 
     /* no escuro os estados são cores claras/vibrantes: texto escuro por cima */
     --color-on-done: 10 10 12;
@@ -109,9 +109,9 @@
 
   --color-ink: 245 245 247;
   --color-ink2: 209 209 214;
-  --color-muted: 161 161 166;
-  --color-muted2: 142 142 147;
-  --color-faint: 99 99 102;
+  --color-muted: 186 186 192;
+  --color-muted2: 164 164 171;
+  --color-faint: 148 148 156;
 
   --color-line: 44 44 46;
   --color-line2: 58 58 60;
@@ -131,7 +131,7 @@
 
   --color-inverse: 58 58 60;
   --color-on-inverse: 245 245 247;
-  --color-on-inverse-muted: 174 174 178;
+  --color-on-inverse-muted: 198 198 204;
 
   /* no escuro os estados são cores claras/vibrantes: texto escuro por cima */
   --color-on-done: 10 10 12;

@@ -62,7 +62,7 @@ export function AlternativesModal({
               Trocar exercício
             </h2>
             <p className="mt-0.5 text-xs text-muted2">
-              Substituir <span className="font-bold capitalize text-ink">{exerciseName}</span>
+              Substituir <span className="font-bold text-ink">{exerciseName}</span>
             </p>
           </div>
           <button
@@ -115,10 +115,10 @@ export function AlternativesModal({
                 />
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-base font-extrabold capitalize leading-tight text-ink">
+                <p className="truncate text-base font-extrabold leading-tight text-ink">
                   {nomeExercicio(alt)}
                 </p>
-                <p className="mt-1 text-xs font-semibold capitalize text-muted2">
+                <p className="mt-1 text-xs font-semibold text-muted2">
                   {equipamentoExercicio(alt)}
                 </p>
               </div>

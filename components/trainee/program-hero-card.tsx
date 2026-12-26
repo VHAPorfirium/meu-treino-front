@@ -37,7 +37,7 @@ export function ProgramHeroCard({
 
   return (
     <div className="rounded-3xl bg-gradient-to-br from-amber-700 to-amber-900 p-4 text-white shadow-soft">
-      <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-50">
+      <p className="text-xs font-extrabold text-amber-50">
         {programTypeRule.icon} {currentProgram.program.name}
       </p>
       {progress && (

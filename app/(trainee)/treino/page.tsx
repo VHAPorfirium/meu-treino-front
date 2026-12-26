@@ -241,6 +241,7 @@ export default function TraineeHomePage() {
         id: todayWorkout.id,
         name: todayWorkout.name,
         exerciseCountLabel: assignedWorkout ? describeExerciseCount(assignedWorkout) : '',
+        exerciseCount: todayWorkout.exercises.length,
         status: todayResponse?.status ?? 'nao_iniciado',
       };
     }
@@ -250,6 +251,7 @@ export default function TraineeHomePage() {
           id: firstCandidate.id,
           name: firstCandidate.name,
           exerciseCountLabel: describeExerciseCount(firstCandidate),
+          exerciseCount: firstCandidate._count?.exercises,
           status: 'nao_iniciado',
         }
       : null;
@@ -262,6 +264,9 @@ export default function TraineeHomePage() {
     : '';
 
   function describeWorkoutBadge(workout: Workout, recommendedWorkoutId: string | undefined) {
+    if (typeof workout._count?.exercises === 'number' && workout._count.exercises === 0) {
+      return <Pill tone="skip">Sem exercícios</Pill>;
+    }
     if (workout.id === recommendedWorkoutId) return <Pill tone="brand">Hoje</Pill>;
     const lastCompletion = lastCompletionByWorkoutId.get(workout.id);
     const daysSinceLastCompletion = lastCompletion

@@ -16,6 +16,7 @@ import {
 import { AppHeader } from '@/components/layout/app-header';
 import { SectionTitle } from '@/components/trainee/section-title';
 import { Pill, WorkoutListItem } from '@/components/trainee/workout-list-item';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 /** Aba "Treinos": os do programa (com o progresso no topo) e os avulsos separados. */
 export default function TreinosDoAlunoPage() {
@@ -44,6 +45,9 @@ export default function TreinosDoAlunoPage() {
   const programTypeRule = currentProgram ? PROGRAM_TYPE_RULES[currentProgram.program.type] : null;
 
   function describeWorkoutBadge(workout: Workout) {
+    if (typeof workout._count?.exercises === 'number' && workout._count.exercises === 0) {
+      return <Pill tone="skip">Sem exercícios</Pill>;
+    }
     if (!workout.active) return <Pill>Inativo</Pill>;
     const lastCompletion = lastCompletionByWorkoutId.get(workout.id);
     if (lastCompletion && Date.now() - lastCompletion.getTime() < 7 * 24 * 60 * 60 * 1000) {
@@ -67,7 +71,7 @@ export default function TreinosDoAlunoPage() {
             {currentProgram.hasDeadline && currentProgram.progress ? (
               <div className="mb-2.5 rounded-2xl bg-gradient-to-br from-amber-700 to-amber-900 px-4 py-3 text-white">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-[11px] font-extrabold uppercase tracking-wider text-amber-50">
+                  <p className="truncate text-xs font-extrabold text-amber-50">
                     {programTypeRule.icon} {programTypeRule.label} · {currentProgram.program.name}
                   </p>
                   <span className="shrink-0 text-[13px] font-extrabold">
@@ -82,7 +86,7 @@ export default function TreinosDoAlunoPage() {
                 </div>
               </div>
             ) : (
-              <SectionTitle>
+              <SectionTitle preserveCase>
                 {programTypeRule.icon} {currentProgram.program.name}
               </SectionTitle>
             )}
@@ -138,12 +142,14 @@ export default function TreinosDoAlunoPage() {
           href="/treino/historico"
           className="flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3.5 transition active:scale-[.99]"
         >
-          <span className="text-2xl">📅</span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-chip text-ink">
+            <NavIcon name="history" className="h-5 w-5" />
+          </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-extrabold text-ink">Seu histórico</span>
             <span className="block text-xs font-bold text-muted2">Calendário do mês e todas as sessões</span>
           </span>
-          <span className="text-muted2">›</span>
+          <NavIcon name="chevron-right" className="h-4 w-4 text-muted2" />
         </Link>
       </div>
     </>

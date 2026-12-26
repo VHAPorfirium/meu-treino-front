@@ -1,6 +1,6 @@
 export type Role = 'ADMIN' | 'RECEPTION' | 'PERSONAL' | 'TRAINEE';
 export type LinkStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'ENDED';
-export type ExerciseStatus = 'DONE' | 'SKIPPED' | 'REPLACED';
+export type ExerciseStatus = 'IN_PROGRESS' | 'DONE' | 'SKIPPED' | 'REPLACED';
 /** E10 — REPS = séries × repetições (+ carga) · TIME = duração (cardio, prancha). */
 export type ExerciseMode = 'REPS' | 'TIME';
 /** Status do treino de hoje (E9). */
@@ -12,6 +12,7 @@ export interface AuthUser {
   name: string;
   username: string;
   mustChangePassword: boolean;
+  isPlatformAdmin?: boolean;
 }
 
 export interface ProfileChoice {
@@ -102,6 +103,32 @@ export interface Exercise {
   instructions: string | null;
   instructionsEn?: string | null;
   attribution?: string | null;
+  createdById?: string | null;
+}
+
+export interface ImportedTraineeEntry {
+  line: number;
+  user: UserSummary;
+  temporaryPassword: string;
+}
+
+export interface ImportedTraineeError {
+  line: number;
+  name?: string;
+  reason: string;
+}
+
+export interface ImportTraineesCsvResult {
+  totalRows: number;
+  createdCount: number;
+  errorCount: number;
+  created: ImportedTraineeEntry[];
+  errors: ImportedTraineeError[];
+}
+
+export interface BroadcastNoteResult {
+  sentCount: number;
+  recipientIds: string[];
 }
 
 export interface AlternativeExercise {
@@ -280,6 +307,11 @@ export interface PatchExercisePayload {
 
 export interface ProgressSummary {
   sessions: { last30days: number; delta: number; target: number };
+  thisWeek?: {
+    completedSessions: number;
+    activeTrainees: number;
+    todaySessions: number;
+  };
   adherence: {
     pct: number;
     completedExercises: number;
@@ -362,6 +394,7 @@ export interface ProgramWorkoutSummary {
   name: string;
   dayOfWeek: number | null;
   active: boolean;
+  _count?: { exercises: number };
 }
 
 export interface ProgramProgress {
@@ -549,7 +582,10 @@ export interface HttpMetricsSnapshot {
   slowestRoutes: RouteMetricSummary[];
 }
 
+export type AdminAuditScope = 'academy' | 'platform';
+
 export interface AdminOverview {
+  scope?: AdminAuditScope;
   generatedAt: string;
   externalGrafanaUrl: string | null;
   database: {
@@ -583,6 +619,9 @@ export interface AdminOverview {
     };
     sessions: {
       today: number;
+      thisWeek?: number;
+      completedThisWeek?: number;
+      activeTraineesThisWeek?: number;
       last7Days: number;
       last30Days: number;
       completedLast30Days: number;
@@ -622,23 +661,28 @@ export interface AdminAccessLogUser {
 export interface AdminAccessLogItem {
   id: string;
   event: string;
-  userId: string | null;
-  actorUserId: string | null;
+  eventLabel?: string;
+  category?: 'acesso' | 'contas' | 'vinculos' | 'seguranca';
+  summary?: string;
+  detail?: string | null;
+  userId?: string | null;
+  actorUserId?: string | null;
   identifierMasked: string | null;
-  ip: string;
-  userAgent: string | null;
-  method: string | null;
-  path: string | null;
-  statusCode: number | null;
-  reason: string | null;
-  requestId: string | null;
-  durationMs: number | null;
+  ip?: string;
+  userAgent?: string | null;
+  method?: string | null;
+  path?: string | null;
+  statusCode?: number | null;
+  reason?: string | null;
+  requestId?: string | null;
+  durationMs?: number | null;
   createdAt: string;
   user: AdminAccessLogUser | null;
   actor: AdminAccessLogUser | null;
 }
 
 export interface AdminAccessLogPage {
+  scope?: AdminAuditScope;
   items: AdminAccessLogItem[];
   total: number;
   limit: number;

@@ -6,6 +6,10 @@ import { usersApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { PageHead } from '@/components/dashboard/page-head';
 import { FiltroAluno, useNomeAluno } from '@/components/dashboard/filtro-aluno';
 import { BarChart, LineChart } from '@/components/dashboard/charts';
+import {
+  findCurrentWeekSessionsCount,
+  formatWeeklyGoal,
+} from '@/lib/trainee/weekly-goal';
 
 function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString('pt-BR', {
@@ -75,7 +79,8 @@ export default function EvolucaoPage() {
     loadDifference !== null && firstLoad != null && firstLoad > 0
       ? Math.round((loadDifference / firstLoad) * 100)
       : null;
-  const weeklyTarget = Math.round((data?.sessions.target ?? 16) / 4);
+  const weeklyTarget = Math.max(1, Math.round((data?.sessions.target ?? 16) / 4));
+  const currentWeekSessions = findCurrentWeekSessionsCount(data?.frequency.byWeek);
 
   return (
     <>
@@ -100,7 +105,11 @@ export default function EvolucaoPage() {
             <div className="grid min-w-0 gap-5 lg:grid-cols-2">
               <Panel
                 title="Frequência por semana"
-                action={<span className="text-xs font-bold text-muted2">meta: {weeklyTarget}/semana</span>}
+                action={
+                  <span className="text-xs font-bold text-muted2">
+                    Meta semanal: {formatWeeklyGoal(currentWeekSessions, weeklyTarget)}
+                  </span>
+                }
               >
                 <BarChart data={freqBars} />
               </Panel>
@@ -112,7 +121,7 @@ export default function EvolucaoPage() {
                     <select
                       value={exercise}
                       onChange={(e) => setExercise(e.target.value)}
-                      className="max-w-full truncate rounded-full bg-chip px-3 py-1.5 text-xs font-bold capitalize text-muted sm:max-w-[55%]"
+                      className="max-w-full truncate rounded-full bg-chip px-3 py-1.5 text-xs font-bold text-muted sm:max-w-[55%]"
                     >
                       {data.loadProgression.map((l) => (
                         <option key={l.exercise} value={l.exercise}>
@@ -146,7 +155,7 @@ export default function EvolucaoPage() {
                         key={i}
                         className="flex items-center justify-between gap-2 text-sm"
                       >
-                        <span className="min-w-0 flex-1 truncate capitalize font-semibold">
+                        <span className="min-w-0 flex-1 truncate font-semibold">
                           {r.from} <span className="text-replace">→</span> {r.to}
                         </span>
                         <span className="shrink-0 font-extrabold text-replace">
@@ -168,7 +177,7 @@ export default function EvolucaoPage() {
                         key={s.exercise}
                         className="flex items-center justify-between gap-2 text-sm"
                       >
-                        <span className="min-w-0 flex-1 truncate capitalize font-semibold">
+                        <span className="min-w-0 flex-1 truncate font-semibold">
                           {s.exercise}
                         </span>
                         <span className="shrink-0 font-extrabold text-skip">{s.count}×</span>

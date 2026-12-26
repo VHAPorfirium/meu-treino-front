@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { triggerHaptic } from '@/lib/haptics';
+import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
 
 export function BottomNav({
   items,
 }: {
   /** `alsoActiveFor`: outras rotas que acendem este item (ex.: histórico → Treinos). */
-  items: { href: string; label: string; icon: string; alsoActiveFor?: string[] }[];
+  items: { href: string; label: string; icon: NavIconName; alsoActiveFor?: string[] }[];
 }) {
   const pathname = usePathname();
 
@@ -25,7 +26,10 @@ export function BottomNav({
     .sort((a, b) => b.matchedLength - a.matchedLength)[0]?.href;
 
   return (
-    <nav className="safe-bottom sticky bottom-0 z-20 border-t border-line bg-paper/95 backdrop-blur transition-colors">
+    <nav
+      aria-label="Navegação principal"
+      className="safe-bottom sticky bottom-0 z-20 border-t border-line bg-paper/95 backdrop-blur transition-colors"
+    >
       <div className="flex">
         {items.map((it) => {
           const active = it.href === activeHref;
@@ -33,14 +37,16 @@ export function BottomNav({
             <Link
               key={it.href}
               href={it.href}
+              aria-current={active ? 'page' : undefined}
               onClick={() => triggerHaptic('light')}
-              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-2 text-[11px] font-extrabold transition active:scale-95 ${
-                active ? 'text-brand-ink' : 'text-muted2'
+              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-extrabold transition active:scale-95 ${
+                active ? 'text-brand-ink' : 'text-muted2 hover:text-ink'
               }`}
             >
-              <span className={`text-xl transition-transform ${active ? 'scale-110' : ''}`}>
-                {it.icon}
-              </span>
+              <NavIcon
+                name={it.icon}
+                className={`h-5 w-5 transition-transform ${active ? 'scale-110' : ''}`}
+              />
               <span className="max-w-full truncate">{it.label}</span>
             </Link>
           );

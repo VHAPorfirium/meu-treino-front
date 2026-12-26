@@ -467,6 +467,7 @@ function WorkoutEditor({
       <AssigneeSelect
         workoutId={detail.id}
         value={detail.assignees ?? []}
+        exerciseCount={detail.exercises.length}
         onChange={(assignees) => void onChanged({ ...detail, assignees })}
       />
 
@@ -704,7 +705,7 @@ function AddExerciseModal({
                   key={exercise.id}
                   onClick={() => onToggle(exercise)}
                   title="Remover da seleção"
-                  className="flex max-w-full items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-[11px] font-bold capitalize text-ink"
+                  className="flex max-w-full items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-[11px] font-bold text-ink"
                 >
                   <span className="truncate">{nomeExercicio(exercise)}</span>
                   <span className="text-muted2">×</span>

@@ -9,6 +9,7 @@ import {
   type SelectableChipOption,
   toggleIdInSet,
 } from './selectable-chip-list';
+import { canApplyProgramWorkouts } from '@/lib/workout/empty-workout-guard';
 
 const INPUT_CLASS_NAME =
   'w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-base font-medium text-ink placeholder:text-muted2 focus:border-brand focus:outline-none';
@@ -52,6 +53,19 @@ export function ProgramForm({
       workoutIds: Array.from(selectedWorkoutIds),
       userIds: Array.from(selectedTraineeIds),
     };
+
+    if (selectedTraineeIds.size > 0) {
+      const selectedWorkoutDetails = (workoutOptions ?? [])
+        .filter((opt) => selectedWorkoutIds.has(opt.id))
+        .map((opt) => ({
+          name: opt.label.replace(/\s*·\s*sem exercícios$/i, ''),
+          exerciseCount: opt.exerciseCount ?? 1,
+        }));
+      const applyGuard = canApplyProgramWorkouts(selectedWorkoutDetails);
+      if (!applyGuard.allowed) {
+        return applyGuard.reason!;
+      }
+    }
 
     if (selectedTypeRule.durationField) {
       const parsedDuration = Number(durationValue);

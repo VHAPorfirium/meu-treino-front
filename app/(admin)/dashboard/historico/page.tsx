@@ -5,6 +5,7 @@ import type { HistoryEntry, UserSummary } from '@/lib/types';
 import { usersApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
 import { buildHistoryCsv, downloadTextFile } from '@/lib/dashboard/history-csv';
+import { formatWorkoutDisplayName } from '@/lib/trainee/weekly-goal';
 import { PageHead } from '@/components/dashboard/page-head';
 
 type PeriodFilter = '7' | '30' | '90' | 'all';
@@ -26,7 +27,7 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 ];
 
 const SELECT_CLASS_NAME =
-  'max-w-full rounded-xl border border-line bg-card px-3 py-2 text-sm font-bold text-ink focus:border-brand focus:outline-none';
+  'w-full max-w-full rounded-xl border border-line bg-card px-3 py-2 text-sm font-bold text-ink focus:border-brand focus:outline-none sm:w-auto';
 
 function formatDateTime(isoDate: string) {
   const entryDate = new Date(isoDate);
@@ -119,6 +120,13 @@ export default function AdminHistoricoPage() {
     downloadTextFile(buildHistoryCsv(filteredEntries), `sessoes-${todayLabel}.csv`, 'text/csv;charset=utf-8');
   }
 
+  const emptyMessage =
+    trainees.length === 0 && (historyEntries?.length ?? 0) === 0
+      ? 'Nenhum aluno vinculado ainda. Vincule alunos na aba Alunos para acompanhar o histórico.'
+      : hasMore
+        ? 'Nenhuma sessão com esses filtros nas páginas carregadas. Clique em "Carregar mais sessões" abaixo para buscar registros mais antigos.'
+        : 'Nenhuma sessão com esses filtros.';
+
   return (
     <>
       <PageHead
@@ -143,8 +151,13 @@ export default function AdminHistoricoPage() {
         }
       />
       <div className="mx-auto max-w-6xl space-y-3.5 p-4 sm:p-6 md:p-8">
-        <div className="flex flex-wrap gap-2">
-          <select value={traineeFilter} onChange={(event) => setTraineeFilter(event.target.value)} className={SELECT_CLASS_NAME}>
+        <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <select
+            aria-label="Filtrar por aluno"
+            value={traineeFilter}
+            onChange={(event) => setTraineeFilter(event.target.value)}
+            className={SELECT_CLASS_NAME}
+          >
             <option value="all">Aluno: todos</option>
             {trainees.map(([traineeId, traineeName]) => (
               <option key={traineeId} value={traineeId}>
@@ -153,6 +166,7 @@ export default function AdminHistoricoPage() {
             ))}
           </select>
           <select
+            aria-label="Filtrar por período"
             value={periodFilter}
             onChange={(event) => setPeriodFilter(event.target.value as PeriodFilter)}
             className={SELECT_CLASS_NAME}
@@ -164,6 +178,7 @@ export default function AdminHistoricoPage() {
             ))}
           </select>
           <select
+            aria-label="Filtrar por status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
             className={SELECT_CLASS_NAME}
@@ -200,7 +215,84 @@ export default function AdminHistoricoPage() {
 
         {historyEntries && (
           <>
-            <div className="overflow-x-auto rounded-2xl border border-line bg-card">
+            {/* Visão em cards no celular: todas as informações visíveis sem cortar colunas */}
+            <div className="space-y-2.5 md:hidden">
+              {filteredEntries.length === 0 ? (
+                <div className="rounded-2xl border border-line bg-card px-4 py-8 text-center text-sm text-muted2">
+                  {emptyMessage}
+                </div>
+              ) : (
+                filteredEntries.map((historyEntry) => {
+                  const doneCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'DONE').length;
+                  const skippedCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'SKIPPED').length;
+                  const replacedCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'REPLACED').length;
+                  const workoutProgram = historyEntry.workout.program;
+                  return (
+                    <article
+                      key={historyEntry.id}
+                      className="space-y-2.5 rounded-2xl border border-line bg-card p-3.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-extrabold text-ink">
+                            {historyEntry.user.name}
+                          </p>
+                          <p className="mt-0.5 text-xs font-bold text-muted2">
+                            {formatDateTime(historyEntry.date)}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-extrabold ${
+                            historyEntry.completed ? 'bg-done-bg text-done-ink' : 'bg-skip-bg text-skip'
+                          }`}
+                        >
+                          {historyEntry.completed ? 'Concluído' : 'Em andamento'}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <p className="break-words text-sm font-bold text-ink2">
+                          {formatWorkoutDisplayName(historyEntry.workout.name)}
+                        </p>
+                        <div>
+                          {workoutProgram ? (
+                            <span
+                              className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${PROGRAM_TYPE_RULES[workoutProgram.type].badgeClassName}`}
+                            >
+                              <span className="truncate">
+                                {PROGRAM_TYPE_RULES[workoutProgram.type].icon} {workoutProgram.name}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="inline-block rounded-full bg-chip px-2.5 py-0.5 text-[11px] font-bold text-muted2">
+                              Avulso
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 rounded-xl bg-paper px-2.5 py-2 text-center">
+                        <div>
+                          <p className="text-[11px] font-bold text-muted2">Feitos</p>
+                          <p className="text-sm font-extrabold text-done">{doneCount}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-bold text-muted2">Pulados</p>
+                          <p className="text-sm font-extrabold text-skip">{skippedCount}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-bold text-muted2">Trocados</p>
+                          <p className="text-sm font-extrabold text-replace">{replacedCount}</p>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Tabela completa em telas médias e desktop */}
+            <div className="hidden overflow-x-auto rounded-2xl border border-line bg-card md:block">
               <table className="w-full min-w-[760px] border-collapse text-sm">
                 <thead>
                   <tr className="bg-tableHead text-left text-[11px] font-extrabold uppercase tracking-wide text-muted2">
@@ -218,11 +310,7 @@ export default function AdminHistoricoPage() {
                   {filteredEntries.length === 0 && (
                     <tr>
                       <td colSpan={8} className="px-4 py-10 text-center text-muted2">
-                        {trainees.length === 0 && historyEntries.length === 0
-                          ? 'Nenhum aluno vinculado ainda. Vincule alunos na aba Alunos para acompanhar o histórico.'
-                          : hasMore
-                            ? 'Nenhuma sessão com esses filtros nas páginas carregadas. Clique em "Carregar mais sessões" abaixo para buscar registros mais antigos.'
-                            : 'Nenhuma sessão com esses filtros.'}
+                        {emptyMessage}
                       </td>
                     </tr>
                   )}
@@ -235,7 +323,7 @@ export default function AdminHistoricoPage() {
                       <tr key={historyEntry.id} className="border-t border-line font-bold">
                         <td className="whitespace-nowrap px-4 py-3">{formatDateTime(historyEntry.date)}</td>
                         <td className="px-4 py-3">{historyEntry.user.name}</td>
-                        <td className="px-4 py-3">{historyEntry.workout.name}</td>
+                        <td className="px-4 py-3">{formatWorkoutDisplayName(historyEntry.workout.name)}</td>
                         <td className="px-4 py-3">
                           {workoutProgram ? (
                             <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-extrabold ${PROGRAM_TYPE_RULES[workoutProgram.type].badgeClassName}`}>

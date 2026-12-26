@@ -15,6 +15,11 @@ import {
   musculoExercicio,
   nomeExercicio,
 } from '@/lib/exercicios/modo';
+import {
+  deriveCatalogViewState,
+  matchesFixedExerciseSearch,
+  normalizeExerciseSearch,
+} from '@/lib/exercicios/busca';
 import { GifModal } from './gif-modal';
 import { exercisesApi, muscleGroupsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
@@ -48,13 +53,21 @@ export function ExerciseBrowser({
   selecao,
   cardActions,
   onlyTheseExercises,
+  onlyOwn = false,
+  reloadKey = 0,
 }: {
   selecao?: SelecaoMultipla;
   /** Ações extras embaixo de cada card do catálogo (favoritar, adicionar a um treino). */
   cardActions?: (exercise: Exercise) => ReactNode;
   /** Quando vem preenchido, mostra só estes exercícios (ex.: favoritos), sem paginação. */
   onlyTheseExercises?: Exercise[] | null;
+  /** Quando true (PERSONAL), exibe apenas exercícios próprios criados pelo personal. */
+  onlyOwn?: boolean;
+  /** Incrementar após criar um exercício próprio força recarga imediata do catálogo. */
+  reloadKey?: number;
 }) {
+  const isShowingFixedList = Array.isArray(onlyTheseExercises);
+
   const [groups, setGroups] = useState<MuscleGroup[]>([]);
   const [equipments, setEquipments] = useState<EquipamentoOpcao[]>([]);
 
@@ -71,30 +84,38 @@ export function ExerciseBrowser({
   // E12 — qual exercício está com o GIF aberto (null = nenhum)
   const [vendoGif, setVendoGif] = useState<Exercise | null>(null);
   const [data, setData] = useState<PaginatedExercises | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!isShowingFixedList);
+  const [hasLoaded, setHasLoaded] = useState(isShowingFixedList);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
-  // chips de grupo + lista de equipamentos (uma vez)
+  // chips de grupo + lista de equipamentos (recarrega quando novo exercício é criado)
   useEffect(() => {
     muscleGroupsApi.list().then(setGroups).catch((e) => setError(errorMessage(e)));
     exercisesApi.equipment().then(setEquipments).catch(() => {});
-  }, [attempt]);
+  }, [attempt, reloadKey]);
 
-  const isShowingFixedList = Array.isArray(onlyTheseExercises);
+  const normalizedSearch = useMemo(() => normalizeExerciseSearch(search), [search]);
+  const isDebouncing = !isShowingFixedList && normalizedSearch !== debounced;
 
   // debounce da busca + volta pra página 1 numa única transição de estado
   useEffect(() => {
+    if (normalizedSearch === debounced) return;
     const t = setTimeout(() => {
-      setDebounced(search);
+      setDebounced(normalizedSearch);
       setPage(1);
-    }, 350);
+    }, 300);
     return () => clearTimeout(t);
-  }, [search]);
+  }, [normalizedSearch, debounced]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [onlyOwn]);
 
   useEffect(() => {
     if (isShowingFixedList) {
       setLoading(false);
+      setHasLoaded(true);
       return;
     }
     let cancelado = false;
@@ -105,25 +126,28 @@ export function ExerciseBrowser({
         muscleGroup: group || undefined,
         equipment: equipment || undefined,
         search: debounced || undefined,
+        onlyOwn: onlyOwn || undefined,
         page,
         pageSize,
       })
       .then((r) => {
         if (cancelado) return;
         setData(r);
+        setHasLoaded(true);
         // o backend ajusta a página ao intervalo válido — refletimos aqui
         if (r.page !== page) setPage(r.page);
       })
       .catch((e) => {
         if (cancelado) return;
         setData(null);
+        setHasLoaded(true);
         setError(errorMessage(e));
       })
       .finally(() => !cancelado && setLoading(false));
     return () => {
       cancelado = true;
     };
-  }, [group, equipment, debounced, page, pageSize, attempt, isShowingFixedList]);
+  }, [group, equipment, debounced, onlyOwn, page, pageSize, attempt, reloadKey, isShowingFixedList]);
 
   const chips = useMemo(
     () => [{ id: '', name: '', displayName: 'Todos', exerciseCount: 0 }, ...groups],
@@ -132,32 +156,25 @@ export function ExerciseBrowser({
 
   const filteredFixedList = useMemo(() => {
     if (!isShowingFixedList) return [];
-    const q = debounced.trim().toLocaleLowerCase('pt-BR');
     return onlyTheseExercises.filter((ex) => {
       if (group && ex.bodyPart !== group) return false;
       if (equipment && ex.equipment !== equipment) return false;
-      if (q) {
-        const haystack = [
-          ex.name,
-          ex.namePt,
-          ex.target,
-          ex.targetPt,
-          ex.equipment,
-          ex.equipmentPt,
-          ex.bodyPart,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLocaleLowerCase('pt-BR');
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
+      return matchesFixedExerciseSearch(ex, normalizedSearch);
     });
-  }, [isShowingFixedList, onlyTheseExercises, group, equipment, debounced]);
+  }, [isShowingFixedList, onlyTheseExercises, group, equipment, normalizedSearch]);
 
   const items = isShowingFixedList ? filteredFixedList : (data?.items ?? []);
   const total = isShowingFixedList ? filteredFixedList.length : (data?.total ?? 0);
   const totalPages = isShowingFixedList ? 1 : (data?.totalPages ?? 1);
+
+  const viewState = deriveCatalogViewState({
+    isFixedList: isShowingFixedList,
+    hasLoaded,
+    isFetching: loading,
+    isDebouncing,
+    error,
+    itemCount: items.length,
+  });
 
   const irPara = useCallback(
     (p: number) => {
@@ -169,7 +186,7 @@ export function ExerciseBrowser({
     [totalPages],
   );
 
-  const temFiltro = Boolean(group || equipment || debounced);
+  const temFiltro = Boolean(group || equipment || normalizedSearch);
 
   return (
     <div>
@@ -206,7 +223,7 @@ export function ExerciseBrowser({
             setEquipment(e.target.value);
             setPage(1);
           }}
-          className="max-w-full rounded-full border border-line2 bg-card px-3 py-1.5 text-xs font-bold capitalize text-ink"
+          className="max-w-full rounded-full border border-line2 bg-card px-3 py-1.5 text-xs font-bold text-ink"
           aria-label="Filtrar por equipamento"
         >
           <option value="">Todos os equipamentos</option>
@@ -251,21 +268,39 @@ export function ExerciseBrowser({
           </button>
         )}
 
-        {/* contador — deixa explícito que dá pra chegar em todos */}
-        {!loading && !error && (
-          <span className="w-full text-xs font-semibold text-muted2 sm:ml-auto sm:w-auto">
-            {total === 0
-              ? 'nenhum resultado'
-              : `${nf.format(total)} exercício${total > 1 ? 's' : ''}${
-                  temFiltro ? ' (filtrado)' : ''
-                }${isShowingFixedList ? '' : ` · página ${data?.page ?? 1} de ${nf.format(totalPages)}`}`}
+        {/* contador — só mostra resultado vazio depois que a resposta chegou */}
+        {viewState === 'loading' ? (
+          <span
+            role="status"
+            aria-live="polite"
+            className="w-full text-xs font-semibold text-muted2 sm:ml-auto sm:w-auto"
+          >
+            {normalizedSearch ? 'Buscando…' : 'Carregando…'}
           </span>
+        ) : (
+          viewState !== 'error' && (
+            <span className="w-full text-xs font-semibold text-muted2 sm:ml-auto sm:w-auto">
+              {viewState === 'empty'
+                ? 'Nenhum resultado'
+                : `${nf.format(total)} exercício${total > 1 ? 's' : ''}${
+                    temFiltro ? ' (filtrado)' : ''
+                  }${isShowingFixedList ? '' : ` · página ${data?.page ?? 1} de ${nf.format(totalPages)}`}`}
+            </span>
+          )
         )}
       </div>
 
-      {loading && <p className="py-6 text-center text-muted2">Carregando…</p>}
+      {viewState === 'loading' && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="py-6 text-center text-sm font-semibold text-muted2"
+        >
+          {normalizedSearch ? 'Buscando exercícios…' : 'Carregando exercícios…'}
+        </p>
+      )}
 
-      {!loading && error && (
+      {viewState === 'error' && (
         <div className="my-4 rounded-2xl border border-line bg-card p-4 text-center">
           <p className="text-sm font-extrabold text-brand-ink">
             Não foi possível carregar o catálogo.
@@ -280,167 +315,190 @@ export function ExerciseBrowser({
         </div>
       )}
 
-      {selecao ? (
-        <div className="space-y-2">
-          {items.map((ex) => {
-            const escolhido = selecao.itens.get(ex.id);
-            return (
-              <div
-                key={ex.id}
-                className={`overflow-hidden rounded-2xl border bg-card transition ${
-                  escolhido ? 'border-brand' : 'border-line'
-                }`}
-              >
-                {/*
-                  E12 — dois alvos de clique separados. Antes o card inteiro era
-                  um <button>; botão dentro de botão é HTML inválido e o clique
-                  interno não funcionaria. Agora: a miniatura abre o GIF, o resto
-                  seleciona. Quem não quer ver o GIF não muda nada no fluxo.
-                */}
-                <div className="flex items-center gap-3 p-2.5">
+      {viewState === 'results' &&
+        (selecao ? (
+          <div className="space-y-2">
+            {items.map((ex) => {
+              const escolhido = selecao.itens.get(ex.id);
+              const displayName = nomeExercicio(ex);
+              return (
+                <div
+                  key={ex.id}
+                  className={`overflow-hidden rounded-2xl border bg-card transition ${
+                    escolhido ? 'border-brand' : 'border-line'
+                  }`}
+                >
+                  {/*
+                    E12 — dois alvos de clique separados. Antes o card inteiro era
+                    um <button>; botão dentro de botão é HTML inválido e o clique
+                    interno não funcionaria. Agora: a miniatura abre o GIF, o resto
+                    seleciona. Quem não quer ver o GIF não muda nada no fluxo.
+                  */}
+                  <div className="flex items-center gap-3 p-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setVendoGif(ex)}
+                      title="Ver o exercício em movimento"
+                      aria-label={`Ver o GIF de ${displayName}`}
+                      className="group relative shrink-0 rounded-xl"
+                    >
+                      <Thumb url={ex.thumbnailUrl} />
+                      <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/0 text-transparent transition group-hover:bg-black/55 group-hover:text-white">
+                        ▶
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => selecao.onToggle(ex)}
+                      aria-pressed={Boolean(escolhido)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p
+                          title={displayName}
+                          className="flex flex-wrap items-center gap-1.5 text-sm font-extrabold leading-snug"
+                        >
+                          <span className="line-clamp-2">{displayName}</span>
+                          {ex.createdById && (
+                            <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-[10px] font-extrabold text-brand-ink">
+                              Próprio
+                            </span>
+                          )}
+                        </p>
+                        <p className="mt-0.5 text-xs font-semibold text-muted2">
+                          {musculoExercicio(ex)} · {equipamentoExercicio(ex)}
+                        </p>
+                      </div>
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-lg font-extrabold ${
+                          escolhido ? 'bg-brand text-white' : 'bg-chip text-ink'
+                        }`}
+                      >
+                        {escolhido ? '✓' : '+'}
+                      </span>
+                    </button>
+                  </div>
+
+                  {escolhido && (
+                    <div className="space-y-2 border-t border-line px-2.5 pb-2.5 pt-2">
+                      {escolhido.config.mode === 'TIME' ? (
+                        // E10 — cardio (e prancha, alongamento): o que importa é o tempo
+                        <div className="grid grid-cols-2 gap-2">
+                          <CampoConfig
+                            label="Minutos"
+                            value={escolhido.config.minutes}
+                            onChange={(v) => selecao.onConfig(ex.id, { minutes: v })}
+                          />
+                          <CampoConfig
+                            label="Descanso (s)"
+                            value={escolhido.config.rest}
+                            onChange={(v) => selecao.onConfig(ex.id, { rest: v })}
+                          />
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-2">
+                          <CampoConfig
+                            label="Séries"
+                            value={escolhido.config.sets}
+                            onChange={(v) => selecao.onConfig(ex.id, { sets: v })}
+                          />
+                          <CampoConfig
+                            label="Reps"
+                            value={escolhido.config.reps}
+                            onChange={(v) => selecao.onConfig(ex.id, { reps: v })}
+                            texto
+                          />
+                          <CampoConfig
+                            label="Descanso (s)"
+                            value={escolhido.config.rest}
+                            onChange={(v) => selecao.onConfig(ex.id, { rest: v })}
+                          />
+                        </div>
+                      )}
+
+                      {/* o grupo muscular só SUGERE o modo — prancha é abdômen e é por tempo */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          selecao.onConfig(ex.id, {
+                            mode: escolhido.config.mode === 'TIME' ? 'REPS' : 'TIME',
+                          })
+                        }
+                        className="text-[11px] font-bold text-muted2 underline"
+                      >
+                        {escolhido.config.mode === 'TIME'
+                          ? 'medir por séries e repetições'
+                          : 'medir por tempo'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {items.map((ex) => {
+              const displayName = nomeExercicio(ex);
+              return (
+                <div
+                  key={ex.id}
+                  className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card text-left transition hover:border-line2"
+                >
                   <button
                     type="button"
                     onClick={() => setVendoGif(ex)}
-                    title="Ver o exercício em movimento"
-                    aria-label={`Ver o GIF de ${nomeExercicio(ex)}`}
-                    className="group relative shrink-0 rounded-xl"
+                    title={`Ver ${displayName} em movimento`}
+                    className="block w-full flex-1 text-left"
                   >
-                    <Thumb url={ex.thumbnailUrl} />
-                    <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/0 text-transparent transition group-hover:bg-black/55 group-hover:text-white">
-                      ▶
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => selecao.onToggle(ex)}
-                    aria-pressed={Boolean(escolhido)}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-extrabold capitalize">
-                        {nomeExercicio(ex)}
+                    {ex.thumbnailUrl ? (
+                      <Image
+                        src={ex.thumbnailUrl}
+                        alt={displayName}
+                        width={200}
+                        height={120}
+                        className="h-28 w-full bg-white object-cover"
+                        unoptimized
+                      />
+                    ) : (
+                      <div className="h-28" style={{ background: STRIPE }} />
+                    )}
+                    <div className="px-3 pt-3">
+                      <p
+                        title={displayName}
+                        className="flex items-start justify-between gap-1.5 text-[13px] font-extrabold leading-snug"
+                      >
+                        <span className="line-clamp-2">{displayName}</span>
+                        {ex.createdById && (
+                          <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-[10px] font-extrabold text-brand-ink">
+                            Próprio
+                          </span>
+                        )}
                       </p>
-                      <p className="text-xs font-semibold capitalize text-muted2">
+                      <p className="mt-1 truncate text-[11px] font-semibold text-muted2">
                         {musculoExercicio(ex)} · {equipamentoExercicio(ex)}
                       </p>
                     </div>
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-lg font-extrabold ${
-                        escolhido ? 'bg-brand text-white' : 'bg-chip text-ink'
-                      }`}
-                    >
-                      {escolhido ? '✓' : '+'}
-                    </span>
                   </button>
+                  <div className="px-3 pb-3 pt-2">{cardActions?.(ex)}</div>
                 </div>
+              );
+            })}
+          </div>
+        ))}
 
-                {escolhido && (
-                  <div className="space-y-2 border-t border-line px-2.5 pb-2.5 pt-2">
-                    {escolhido.config.mode === 'TIME' ? (
-                      // E10 — cardio (e prancha, alongamento): o que importa é o tempo
-                      <div className="grid grid-cols-2 gap-2">
-                        <CampoConfig
-                          label="Minutos"
-                          value={escolhido.config.minutes}
-                          onChange={(v) => selecao.onConfig(ex.id, { minutes: v })}
-                        />
-                        <CampoConfig
-                          label="Descanso (s)"
-                          value={escolhido.config.rest}
-                          onChange={(v) => selecao.onConfig(ex.id, { rest: v })}
-                        />
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-3 gap-2">
-                        <CampoConfig
-                          label="Séries"
-                          value={escolhido.config.sets}
-                          onChange={(v) => selecao.onConfig(ex.id, { sets: v })}
-                        />
-                        <CampoConfig
-                          label="Reps"
-                          value={escolhido.config.reps}
-                          onChange={(v) => selecao.onConfig(ex.id, { reps: v })}
-                          texto
-                        />
-                        <CampoConfig
-                          label="Descanso (s)"
-                          value={escolhido.config.rest}
-                          onChange={(v) => selecao.onConfig(ex.id, { rest: v })}
-                        />
-                      </div>
-                    )}
-
-                    {/* o grupo muscular só SUGERE o modo — prancha é abdômen e é por tempo */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        selecao.onConfig(ex.id, {
-                          mode: escolhido.config.mode === 'TIME' ? 'REPS' : 'TIME',
-                        })
-                      }
-                      className="text-[11px] font-bold text-muted2 underline"
-                    >
-                      {escolhido.config.mode === 'TIME'
-                        ? 'medir por séries e repetições'
-                        : 'medir por tempo'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {items.map((ex) => (
-            <div
-              key={ex.id}
-              className="overflow-hidden rounded-2xl border border-line bg-card text-left transition hover:border-line2"
-            >
-              <button
-                type="button"
-                onClick={() => setVendoGif(ex)}
-                title="Ver o exercício em movimento"
-                className="block w-full text-left"
-              >
-                {ex.thumbnailUrl ? (
-                  <Image
-                    src={ex.thumbnailUrl}
-                    alt={nomeExercicio(ex)}
-                    width={200}
-                    height={120}
-                    className="h-28 w-full bg-white object-cover"
-                    unoptimized
-                  />
-                ) : (
-                  <div className="h-28" style={{ background: STRIPE }} />
-                )}
-                <div className="px-3 pt-3">
-                  <p className="truncate text-[13px] font-extrabold capitalize leading-tight">
-                    {nomeExercicio(ex)}
-                  </p>
-                  <p className="mt-1 truncate text-[11px] font-semibold capitalize text-muted2">
-                    {musculoExercicio(ex)} · {equipamentoExercicio(ex)}
-                  </p>
-                </div>
-              </button>
-              <div className="px-3 pb-3 pt-2">{cardActions?.(ex)}</div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {!loading && !error && items.length === 0 && (
-        <p className="py-8 text-center text-muted2">Nada encontrado.</p>
+      {viewState === 'empty' && (
+        <p className="py-8 text-center text-sm font-semibold text-muted2">
+          Nenhum exercício encontrado.
+        </p>
       )}
 
       {vendoGif && (
         <GifModal exercise={vendoGif} onClose={() => setVendoGif(null)} />
       )}
 
-      {!loading && !error && totalPages > 1 && (
+      {viewState === 'results' && totalPages > 1 && (
         <Paginacao
           page={data?.page ?? 1}
           totalPages={totalPages}

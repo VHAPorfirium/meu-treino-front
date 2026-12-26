@@ -70,10 +70,10 @@ export function GifModal({
       >
         <div className="mb-3 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="font-display text-xl font-extrabold capitalize leading-tight">
+            <h3 className="font-display text-xl font-extrabold leading-tight">
               {nomeExercicio(completo)}
             </h3>
-            <p className="mt-0.5 text-xs font-semibold capitalize text-muted2">
+            <p className="mt-0.5 text-xs font-semibold text-muted2">
               {musculoExercicio(completo)} · {equipamentoExercicio(completo)}
             </p>
           </div>
