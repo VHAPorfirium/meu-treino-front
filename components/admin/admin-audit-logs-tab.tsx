@@ -180,7 +180,7 @@ export function AdminAuditLogsTab({
             type="button"
             disabled={exporting}
             onClick={() => void handleExportCsv()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-inverse px-3.5 min-h-[40px] text-[13px] font-extrabold text-on-inverse transition hover:opacity-90 active:scale-95 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-chip px-3.5 min-h-[40px] text-[13px] font-extrabold text-ink transition active:scale-95 disabled:opacity-60"
           >
             {exporting ? 'Exportando…' : 'Exportar CSV'}
           </button>

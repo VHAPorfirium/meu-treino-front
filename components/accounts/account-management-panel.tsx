@@ -12,6 +12,7 @@ import {
   type AccountRoleFilter,
   type AccountStatusFilter,
 } from '@/lib/accounts/account-filters';
+import { FormToggleButton } from '@/components/dashboard/form-toggle-button';
 import { FilterChip } from '@/components/dashboard/filter-chip';
 import { TraineeAvatar } from '@/components/dashboard/trainee-avatar';
 import {
@@ -125,6 +126,12 @@ export function AccountManagementPanel({
     if (refreshSignal > 0) void reloadAccounts();
   }, [reloadAccounts, refreshSignal]);
 
+  function toggleCreateForm() {
+    setErrorMessage(null);
+    dismissOneTimePassword();
+    setIsCreating((isOpen) => !isOpen);
+  }
+
   function toggleTheme() {
     const next = !isDark;
     setIsDark(next);
@@ -209,17 +216,7 @@ export function AccountManagementPanel({
               Contas de admin, recepção, personal e alunos
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setErrorMessage(null);
-              dismissOneTimePassword();
-              setIsCreating((open) => !open);
-            }}
-            className="rounded-xl bg-brand px-4 min-h-[40px] text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
-          >
-            {isCreating ? 'Fechar formulário' : 'Nova conta'}
-          </button>
+          <FormToggleButton label="Nova conta" isOpen={isCreating} onToggle={toggleCreateForm} />
         </div>
       )}
 
@@ -476,17 +473,11 @@ export function AccountManagementPanel({
           </div>
           {/* no primeiro acesso, quem chama para o cadastro é o guia */}
           {(!firstSteps.pendingSteps || isCreating) && (
-            <button
-              type="button"
-              onClick={() => {
-                setErrorMessage(null);
-                dismissOneTimePassword();
-                setIsCreating((open) => !open);
-              }}
-              className="rounded-xl bg-brand px-4 min-h-[40px] text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
-            >
-              {isCreating ? 'Fechar formulário' : isAdmin ? 'Nova conta' : 'Novo aluno'}
-            </button>
+            <FormToggleButton
+              label={isAdmin ? 'Nova conta' : 'Novo aluno'}
+              isOpen={isCreating}
+              onToggle={toggleCreateForm}
+            />
           )}
         </div>
       </div>

@@ -12,6 +12,7 @@ import {
 } from '@/lib/programs/program-type-rules';
 import { TraineeAvatar } from '@/components/dashboard/trainee-avatar';
 import { PageHead } from '@/components/dashboard/page-head';
+import { FormToggleButton } from '@/components/dashboard/form-toggle-button';
 import { FilterChip } from '@/components/dashboard/filter-chip';
 import { ProgramForm } from '@/components/dashboard/program-form';
 import { ProgramDetailPanel } from '@/components/dashboard/program-detail-panel';
@@ -106,12 +107,11 @@ function ProgramasContent() {
         eyebrow="Programação"
         title="Programas e desafios"
         actions={
-          <button
-            onClick={() => setIsCreatingProgram((isOpen) => !isOpen)}
-            className="rounded-xl bg-brand px-4 min-h-[40px] text-sm font-extrabold text-white shadow-brand"
-          >
-            Novo programa
-          </button>
+          <FormToggleButton
+            label="Novo programa"
+            isOpen={isCreatingProgram}
+            onToggle={() => setIsCreatingProgram((isOpen) => !isOpen)}
+          />
         }
       />
 

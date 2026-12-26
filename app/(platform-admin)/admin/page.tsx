@@ -264,7 +264,7 @@ function PlatformAdminPageContent() {
                 type="button"
                 disabled={refreshing}
                 onClick={handleManualRefresh}
-                className="rounded-xl bg-brand px-3.5 min-h-[40px] text-[13px] font-extrabold text-white shadow-brand transition active:scale-95 disabled:opacity-60"
+                className="rounded-xl bg-chip px-3.5 min-h-[40px] text-[13px] font-extrabold text-ink transition active:scale-95 disabled:opacity-60"
               >
                 {refreshing ? 'Atualizando…' : 'Atualizar'}
               </button>

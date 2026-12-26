@@ -5,6 +5,7 @@ import type { Exercise } from '@/lib/types';
 import { exercisesApi } from '@/lib/api/endpoints';
 import { PageHead } from '@/components/dashboard/page-head';
 import { ExerciseBrowser } from '@/components/dashboard/exercise-browser';
+import { FormToggleButton } from '@/components/dashboard/form-toggle-button';
 import { CreateExerciseForm } from '@/components/dashboard/create-exercise-form';
 import { AddToWorkoutModal } from '@/components/dashboard/add-to-workout-modal';
 import { useAsyncData } from '@/lib/hooks/use-async-data';
@@ -76,13 +77,11 @@ export default function ExerciciosPage() {
               <NavIcon name={isShowingOnlyFavorites ? 'star-filled' : 'star'} />
               Favoritos{favorites.data ? ` (${favoriteExercises.length})` : ''}
             </button>
-            <button
-              type="button"
-              onClick={() => setIsCreatingExercise((open) => !open)}
-              className="rounded-xl bg-brand px-4 min-h-[40px] text-sm font-extrabold text-white shadow-brand"
-            >
-              {isCreatingExercise ? 'Fechar' : 'Novo exercício'}
-            </button>
+            <FormToggleButton
+              label="Novo exercício"
+              isOpen={isCreatingExercise}
+              onToggle={() => setIsCreatingExercise((isOpen) => !isOpen)}
+            />
           </>
         }
       />

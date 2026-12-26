@@ -1,7 +1,13 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AttentionItem, Role, TrainerTraineeLink, TrainingProgram, UserSummary } from '@/lib/types';
+import type {
+  AttentionItem,
+  Role,
+  TrainerTraineeLink,
+  TrainingProgram,
+  UserSummary,
+} from '@/lib/types';
 import { linksApi, programsApi, usersApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { limpar as limparCache } from '@/lib/api/cache-modulo';
@@ -20,6 +26,7 @@ import { useAsyncData } from '@/lib/hooks/use-async-data';
 import { useMediaQuery } from '@/lib/hooks/use-media-query';
 import { useQueryState } from '@/lib/navigation/use-query-state';
 import { CreateAccountForm } from '@/components/accounts/create-account-form';
+import { FormToggleButton } from '@/components/dashboard/form-toggle-button';
 import { LinkTraineeForm } from '@/components/dashboard/link-trainee-form';
 import { TraineeProfile } from '@/components/trainee-profile/trainee-profile';
 import { AsyncContent } from '@/components/ui/async-content';
@@ -279,15 +286,13 @@ function AlunosContent() {
                   activePanel === 'link' ? 'bg-inverse text-on-inverse' : 'bg-chip text-ink'
                 }`}
               >
-                {activePanel === 'link' ? 'Fechar convite' : 'Vincular existente'}
+                Convidar pelo apelido
               </button>
-              <button
-                type="button"
-                onClick={() => togglePanel('create')}
-                className="rounded-xl bg-brand px-4 min-h-[40px] text-[13px] font-extrabold text-white shadow-brand"
-              >
-                {activePanel === 'create' ? 'Fechar' : 'Novo aluno'}
-              </button>
+              <FormToggleButton
+                label="Novo aluno"
+                isOpen={activePanel === 'create'}
+                onToggle={() => togglePanel('create')}
+              />
             </>
           }
         />
