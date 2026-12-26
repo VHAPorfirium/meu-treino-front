@@ -6,6 +6,7 @@ import { exercisesApi } from '@/lib/api/endpoints';
 import { PageHead } from '@/components/dashboard/page-head';
 import { ExerciseBrowser } from '@/components/dashboard/exercise-browser';
 import { FormToggleButton } from '@/components/dashboard/form-toggle-button';
+import { DeleteExerciseDialog } from '@/components/exercises/delete-exercise-dialog';
 import { ExerciseForm } from '@/components/exercises/exercise-form';
 import { AddToWorkoutModal } from '@/components/dashboard/add-to-workout-modal';
 import { nomeExercicio } from '@/lib/exercicios/modo';
@@ -23,6 +24,7 @@ export default function ExerciciosPage() {
   const [filterMode, setFilterMode] = useState<CatalogFilterMode>('all');
   const [isCreatingExercise, setIsCreatingExercise] = useState(false);
   const [exerciseToEdit, setExerciseToEdit] = useState<Exercise | null>(null);
+  const [exerciseToDelete, setExerciseToDelete] = useState<Exercise | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [exerciseToAdd, setExerciseToAdd] = useState<Exercise | null>(null);
   const [confirmationMessage, setConfirmationMessage] = useState<string | null>(null);
@@ -205,6 +207,14 @@ export default function ExerciciosPage() {
                       >
                         Editar
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setExerciseToDelete(exercise)}
+                        aria-label={`Excluir ${nomeExercicio(exercise)}`}
+                        className="min-h-[40px] flex-1 rounded-xl bg-chip px-1 text-[13px] font-bold text-brand-ink"
+                      >
+                        Excluir
+                      </button>
                     </div>
                   )}
                 </div>
@@ -213,6 +223,18 @@ export default function ExerciciosPage() {
           />
         )}
       </div>
+
+      {exerciseToDelete && (
+        <DeleteExerciseDialog
+          exercise={exerciseToDelete}
+          onDeleted={() => {
+            if (exerciseToEdit?.id === exerciseToDelete.id) setExerciseToEdit(null);
+            refreshCatalog(`“${nomeExercicio(exerciseToDelete)}” excluído.`);
+            setExerciseToDelete(null);
+          }}
+          onClose={() => setExerciseToDelete(null)}
+        />
+      )}
 
       {exerciseToAdd && (
         <AddToWorkoutModal
