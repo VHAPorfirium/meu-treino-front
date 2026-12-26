@@ -9,8 +9,12 @@ import { NavIcon, type NavIconName } from './nav-icons';
  * `isInline` = dentro de um card que já tem borda e título.
  */
 
-const ACTION_CLASS_NAME =
-  'inline-flex min-h-[44px] items-center justify-center rounded-xl bg-inverse px-5 text-sm font-extrabold text-on-inverse transition active:scale-95';
+const ACTION_BASE_CLASS_NAME =
+  'inline-flex min-h-[44px] items-center justify-center rounded-xl px-5 text-sm font-extrabold transition active:scale-95';
+const PRIMARY_ACTION_CLASS_NAME = `${ACTION_BASE_CLASS_NAME} bg-inverse text-on-inverse`;
+const QUIET_ACTION_CLASS_NAME = `${ACTION_BASE_CLASS_NAME} bg-chip text-ink`;
+
+export type StateAction = { label: string } & ({ href: string } | { onClick: () => void });
 
 /** Carregando: blocos no lugar do conteúdo, para a tela não mostrar resultado provisório. */
 export function LoadingState({
@@ -39,11 +43,14 @@ export function ErrorState({
   title,
   message = 'Verifique sua conexão e tente de novo.',
   onRetry,
+  secondaryAction,
   isInline = false,
 }: {
   title: string;
   message?: string;
   onRetry: () => void;
+  /** Outra saída, para quando tentar de novo não resolve. */
+  secondaryAction?: StateAction;
   isInline?: boolean;
 }) {
   return (
@@ -51,9 +58,10 @@ export function ErrorState({
       {!isInline && <StateIcon name="alert" />}
       <p className="text-base font-extrabold text-ink">{title}</p>
       <p className="mt-1 text-sm font-medium text-muted">{message}</p>
-      <button type="button" onClick={onRetry} className={`mt-4 ${ACTION_CLASS_NAME}`}>
-        Tentar de novo
-      </button>
+      <StateActions
+        action={{ label: 'Tentar de novo', onClick: onRetry }}
+        secondaryAction={secondaryAction}
+      />
     </div>
   );
 }
@@ -64,12 +72,14 @@ export function EmptyState({
   title,
   children,
   action,
+  secondaryAction,
   isInline = false,
 }: {
   icon?: NavIconName;
   title: string;
   children?: ReactNode;
-  action?: { label: string } & ({ href: string } | { onClick: () => void });
+  action?: StateAction;
+  secondaryAction?: StateAction;
   isInline?: boolean;
 }) {
   return (
@@ -77,16 +87,9 @@ export function EmptyState({
       {icon && !isInline && <StateIcon name={icon} />}
       <p className={`font-extrabold text-ink ${isInline ? 'text-sm' : 'text-base'}`}>{title}</p>
       {children && <p className="mt-1 text-sm font-medium text-muted">{children}</p>}
-      {action &&
-        ('href' in action ? (
-          <Link href={action.href} className={`mt-4 ${ACTION_CLASS_NAME}`}>
-            {action.label}
-          </Link>
-        ) : (
-          <button type="button" onClick={action.onClick} className={`mt-4 ${ACTION_CLASS_NAME}`}>
-            {action.label}
-          </button>
-        ))}
+      {action && (
+        <StateActions action={action} secondaryAction={secondaryAction} isQuiet={isInline} />
+      )}
     </div>
   );
 }
@@ -120,6 +123,44 @@ export function Notice({
         <NavIcon name="close" className="h-4 w-4" />
       </button>
     </div>
+  );
+}
+
+/** Dentro de um card (`isQuiet`) a ação não disputa atenção com a ação principal da tela. */
+function StateActions({
+  action,
+  secondaryAction,
+  isQuiet = false,
+}: {
+  action: StateAction;
+  secondaryAction?: StateAction;
+  isQuiet?: boolean;
+}) {
+  return (
+    <div className={`mt-4 flex flex-wrap gap-2 ${isQuiet ? '' : 'justify-center'}`}>
+      <StateActionButton
+        action={action}
+        className={isQuiet ? QUIET_ACTION_CLASS_NAME : PRIMARY_ACTION_CLASS_NAME}
+      />
+      {secondaryAction && (
+        <StateActionButton action={secondaryAction} className={QUIET_ACTION_CLASS_NAME} />
+      )}
+    </div>
+  );
+}
+
+function StateActionButton({ action, className }: { action: StateAction; className: string }) {
+  if ('href' in action) {
+    return (
+      <Link href={action.href} className={className}>
+        {action.label}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" onClick={action.onClick} className={className}>
+      {action.label}
+    </button>
   );
 }
 
