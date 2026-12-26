@@ -21,6 +21,7 @@ export type NavIconName =
   | 'sun'
   | 'moon'
   | 'switch'
+  | 'check'
   | 'chevron-left'
   | 'chevron-right';
 
@@ -183,6 +184,12 @@ export function NavIcon({
           <path d="M20 7H4" />
           <path d="m8 21-4-4 4-4" />
           <path d="M4 17h16" />
+        </svg>
+      );
+    case 'check':
+      return (
+        <svg {...common}>
+          <path d="M20 6 9 17l-5-5" />
         </svg>
       );
     case 'chevron-left':
