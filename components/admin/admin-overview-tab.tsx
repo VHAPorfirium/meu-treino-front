@@ -160,27 +160,27 @@ export function AdminOverviewTab({
 
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <MetricTile
-              label="Logins OK"
+              label="Logins realizados"
               value={String(security.last24h.loginSuccess)}
               tone="done"
             />
             <MetricTile
-              label="Falhas de login"
+              label="Tentativas recusadas"
               value={String(security.last24h.loginFailure)}
               tone={security.last24h.loginFailure > 0 ? 'skip' : undefined}
             />
             <MetricTile
-              label="Bloqueios (lockout)"
+              label="Bloqueios temporários"
               value={String(security.last24h.loginLocked)}
               tone={security.last24h.loginLocked > 0 ? 'brand' : undefined}
             />
             <MetricTile
-              label="Negados (403)"
+              label="Sem permissão"
               value={String(security.last24h.authzDenied)}
               tone={security.last24h.authzDenied > 0 ? 'brand' : undefined}
             />
             <MetricTile
-              label="Rate limit (429)"
+              label="Excesso de tentativas"
               value={String(security.last24h.rateLimitExceeded)}
               tone={security.last24h.rateLimitExceeded > 0 ? 'skip' : undefined}
             />
@@ -190,7 +190,7 @@ export function AdminOverviewTab({
             />
           </div>
 
-          {security.topSuspiciousIps24h.length > 0 && (
+          {overview.scope === 'platform' && security.topSuspiciousIps24h.length > 0 && (
             <div className="mt-4 space-y-2 border-t border-line pt-3">
               <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">
                 IPs com eventos de alerta (24h)

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildAccessLogsQueryString } from '../api/endpoints';
 import {
   describeAccessEvent,
+  formatAuditLogForDisplay,
   formatLatencyMs,
   formatShortBrDay,
   formatUptime,
@@ -22,16 +23,54 @@ describe('admin formatters & query builder', () => {
     expect(formatLatencyMs(-5)).toBe('0 ms');
   });
 
-  it('descreve eventos conhecidos com rótulo pt-BR e severidade e faz fallback seguro', () => {
+  it('descreve eventos conhecidos em linguagem de negócio pt-BR e faz fallback seguro', () => {
     expect(describeAccessEvent('auth.login.locked')).toMatchObject({
-      label: 'Login bloqueado',
+      label: 'Acesso bloqueado temporariamente',
       tone: 'brand',
     });
     expect(describeAccessEvent('auth.login.success').tone).toBe('done');
     expect(describeAccessEvent('evento.futuro')).toEqual({
       value: 'evento.futuro',
-      label: 'evento.futuro',
+      label: 'Atividade registrada',
       tone: 'neutral',
+    });
+  });
+
+  it('oculta IP, rota técnica, método, status e requestId para admin de academia e exibe apenas para plataforma', () => {
+    const rawLog = {
+      id: 'log-1',
+      event: 'auth.login.failure',
+      eventLabel: 'Tentativa de login recusada',
+      summary: 'Tentativa de login recusada para Ana Paula (@ana.paula).',
+      detail: 'Credenciais incorretas',
+      identifierMasked: '***.111.222-**',
+      ip: '198.51.100.10',
+      method: 'POST',
+      path: '/api/auth/login',
+      statusCode: 401,
+      reason: 'invalid_credentials',
+      requestId: 'req-abc123',
+      durationMs: 18,
+      createdAt: '2026-12-25T15:00:00.000Z',
+      user: { id: 'u1', name: 'Ana Paula', username: 'ana.paula', role: 'TRAINEE' as const },
+      actor: null,
+    };
+
+    const academyView = formatAuditLogForDisplay(rawLog, 'academy');
+    expect(academyView.showTechnicalDetails).toBe(false);
+    expect(academyView.technicalMeta).toBeNull();
+    expect(academyView.label).toBe('Tentativa de login recusada');
+    expect(academyView.summary).toContain('Ana Paula');
+    expect(academyView.detail).toBe('Credenciais incorretas');
+
+    const platformView = formatAuditLogForDisplay(rawLog, 'platform');
+    expect(platformView.showTechnicalDetails).toBe(true);
+    expect(platformView.technicalMeta).toMatchObject({
+      ip: '198.51.100.10',
+      routeLine: 'POST /api/auth/login · 401',
+      durationLabel: '18 ms',
+      requestId: 'req-abc123',
+      rawReason: 'invalid_credentials',
     });
   });
 

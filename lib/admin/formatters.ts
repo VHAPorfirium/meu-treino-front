@@ -1,3 +1,5 @@
+import type { AdminAccessLogItem, AdminAuditScope } from '../types';
+
 export type EventTone = 'done' | 'brand' | 'skip' | 'neutral';
 
 export interface AccessEventMeta {
@@ -7,23 +9,27 @@ export interface AccessEventMeta {
 }
 
 export const ACCESS_EVENT_OPTIONS: AccessEventMeta[] = [
-  { value: 'auth.login.success', label: 'Login aprovado', tone: 'done' },
-  { value: 'auth.login.failure', label: 'Falha de login', tone: 'skip' },
-  { value: 'auth.login.locked', label: 'Login bloqueado', tone: 'brand' },
-  { value: 'auth.logout', label: 'Logout', tone: 'neutral' },
-  { value: 'auth.unauthorized', label: 'Não autenticado (401)', tone: 'skip' },
-  { value: 'authz.denied', label: 'Acesso negado (403)', tone: 'brand' },
-  { value: 'ratelimit.exceeded', label: 'Rate limit (429)', tone: 'brand' },
+  { value: 'auth.login.success', label: 'Login realizado', tone: 'done' },
+  { value: 'auth.login.failure', label: 'Tentativa de login recusada', tone: 'skip' },
+  { value: 'auth.login.locked', label: 'Acesso bloqueado temporariamente', tone: 'brand' },
+  { value: 'auth.logout', label: 'Saída do sistema', tone: 'neutral' },
+  {
+    value: 'auth.unauthorized',
+    label: 'Sessão expirada ou não autenticada',
+    tone: 'skip',
+  },
+  { value: 'authz.denied', label: 'Ação bloqueada por permissão', tone: 'brand' },
+  { value: 'ratelimit.exceeded', label: 'Excesso de tentativas', tone: 'brand' },
   { value: 'auth.profile.switched', label: 'Troca de perfil', tone: 'neutral' },
-  { value: 'auth.password.changed', label: 'Senha alterada', tone: 'done' },
-  { value: 'auth.password.reset', label: 'Senha redefinida', tone: 'skip' },
+  { value: 'auth.password.changed', label: 'Senha alterada pelo usuário', tone: 'done' },
+  { value: 'auth.password.reset', label: 'Senha temporária redefinida', tone: 'skip' },
   { value: 'auth.account.created', label: 'Conta criada', tone: 'done' },
-  { value: 'auth.account.updated', label: 'Conta editada', tone: 'neutral' },
+  { value: 'auth.account.updated', label: 'Cadastro atualizado', tone: 'neutral' },
   { value: 'auth.account.deactivated', label: 'Conta desativada', tone: 'skip' },
   { value: 'auth.account.reactivated', label: 'Conta reativada', tone: 'done' },
-  { value: 'link.requested', label: 'Convite de vínculo', tone: 'neutral' },
-  { value: 'link.accepted', label: 'Vínculo aceito', tone: 'done' },
-  { value: 'link.rejected', label: 'Vínculo recusado', tone: 'neutral' },
+  { value: 'link.requested', label: 'Convite de vínculo enviado', tone: 'neutral' },
+  { value: 'link.accepted', label: 'Vínculo aceito pelo aluno', tone: 'done' },
+  { value: 'link.rejected', label: 'Convite de vínculo recusado', tone: 'neutral' },
   { value: 'link.ended', label: 'Vínculo encerrado', tone: 'skip' },
 ];
 
@@ -35,10 +41,91 @@ export function describeAccessEvent(event: string): AccessEventMeta {
   return (
     EVENT_MAP.get(event) ?? {
       value: event,
-      label: event,
+      label: 'Atividade registrada',
       tone: 'neutral',
     }
   );
+}
+
+export function isPlatformAuditScope(scope?: AdminAuditScope | null): boolean {
+  return scope === 'platform';
+}
+
+export interface AuditLogDisplayModel {
+  label: string;
+  tone: EventTone;
+  targetLabel: string;
+  actorLabel: string | null;
+  summary: string;
+  detail: string | null;
+  showTechnicalDetails: boolean;
+  technicalMeta: {
+    ip?: string;
+    routeLine?: string;
+    durationLabel?: string;
+    requestId?: string;
+    rawReason?: string;
+  } | null;
+}
+
+/**
+ * Monta o modelo de exibição de um registro de auditoria respeitando o papel:
+ *  - Admin de academia (`academy`): linguagem de negócio pura, sem IP, rota técnica,
+ *    método HTTP, statusCode, latência ou requestId.
+ *  - Admin da plataforma (`platform`): inclui metadados técnicos adicionais.
+ */
+export function formatAuditLogForDisplay(
+  log: AdminAccessLogItem,
+  scope: AdminAuditScope = 'academy',
+): AuditLogDisplayModel {
+  const meta = describeAccessEvent(log.event);
+  const label = log.eventLabel || meta.label;
+  const targetLabel = log.user
+    ? `${log.user.name} (@${log.user.username})`
+    : log.identifierMasked ?? 'Conta não identificada';
+  const actorLabel = log.actor
+    ? `por ${log.actor.name} (@${log.actor.username})`
+    : null;
+  const summary =
+    log.summary ||
+    (log.user ? `${label} envolvendo ${targetLabel}.` : `${label}.`);
+  const detail = log.detail ?? null;
+
+  if (!isPlatformAuditScope(scope)) {
+    return {
+      label,
+      tone: meta.tone,
+      targetLabel,
+      actorLabel,
+      summary,
+      detail,
+      showTechnicalDetails: false,
+      technicalMeta: null,
+    };
+  }
+
+  const routeParts = [log.method, log.path].filter(Boolean).join(' ');
+  const routeLine = routeParts
+    ? `${routeParts}${log.statusCode ? ` · ${log.statusCode}` : ''}`
+    : undefined;
+
+  return {
+    label,
+    tone: meta.tone,
+    targetLabel,
+    actorLabel,
+    summary,
+    detail,
+    showTechnicalDetails: true,
+    technicalMeta: {
+      ip: log.ip || undefined,
+      routeLine,
+      durationLabel:
+        log.durationMs != null ? formatLatencyMs(log.durationMs) : undefined,
+      requestId: log.requestId || undefined,
+      rawReason: log.reason || undefined,
+    },
+  };
 }
 
 /** Formata duração em segundos como "3d 4h", "2h 15m" ou "12m 8s". */

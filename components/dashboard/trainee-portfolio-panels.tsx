@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { ImportTraineesCsvResult, UserSummary } from '@/lib/types';
 import { notesApi, usersApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
@@ -15,6 +15,7 @@ import {
   suggestUsernameFromName,
   validateStrongPassword,
 } from '@/lib/auth/credentials';
+import { MASKED_PASSWORD_PLACEHOLDER } from '@/lib/security/one-time-password';
 import { downloadTextFile } from '@/lib/dashboard/history-csv';
 import {
   buildImportedCredentialsCsv,
@@ -42,7 +43,7 @@ export function CreateTraineeDirectForm({
   const [username, setUsername] = useState('');
   const usernameTouchedRef = useRef(false);
   const [password, setPassword] = useState(() => generateStrongPassword());
-  const [showPassword, setShowPassword] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -91,14 +92,17 @@ export function CreateTraineeDirectForm({
 
     setIsSaving(true);
     setFormError(null);
+    const issuedPassword = password;
     try {
       const created = await usersApi.createTrainee({
         name: trimmedName,
         cpf,
-        password,
+        password: issuedPassword,
         ...(cleanUsername ? { username: cleanUsername } : {}),
       });
-      await onCreated(created, password);
+      setPassword('');
+      setShowPassword(false);
+      await onCreated(created, issuedPassword);
     } catch (error) {
       setFormError(describeError(error, 'Não foi possível cadastrar o aluno.'));
     } finally {
@@ -222,6 +226,7 @@ export function CreateTraineeDirectForm({
           <input
             id="direct-trainee-password"
             type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
             value={password}
             onChange={(e) => {
               setFormError(null);
@@ -276,6 +281,20 @@ export function ImportTraineesCsvPanel({
   const [formError, setFormError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportTraineesCsvResult | null>(null);
   const [copiedCreds, setCopiedCreds] = useState(false);
+  const [revealImportedPasswords, setRevealImportedPasswords] = useState(false);
+
+  useEffect(() => {
+    const clearSecrets = () => setResult(null);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', clearSecrets);
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pagehide', clearSecrets);
+      }
+      setResult(null);
+    };
+  }, []);
 
   async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -299,6 +318,7 @@ export function ImportTraineesCsvPanel({
     setIsImporting(true);
     setFormError(null);
     setCopiedCreds(false);
+    setRevealImportedPasswords(false);
     try {
       const importResult = await usersApi.importCsv(csvText);
       setResult(importResult);
@@ -331,6 +351,19 @@ export function ImportTraineesCsvPanel({
     if (!result || result.created.length === 0) return;
     const ok = await copyText(formatImportedCredentialsText(result.created));
     if (ok) setCopiedCreds(true);
+  }
+
+  function clearImportedCredentials() {
+    setResult((current) =>
+      current
+        ? {
+            ...current,
+            created: [],
+          }
+        : null,
+    );
+    setRevealImportedPasswords(false);
+    setCopiedCreds(false);
   }
 
   return (
@@ -402,6 +435,13 @@ export function ImportTraineesCsvPanel({
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
+                  onClick={() => setRevealImportedPasswords((v) => !v)}
+                  className="rounded-xl border border-line bg-card px-3 py-1.5 text-xs font-extrabold text-ink"
+                >
+                  {revealImportedPasswords ? 'Ocultar senhas' : 'Mostrar senhas'}
+                </button>
+                <button
+                  type="button"
                   onClick={() => void copyGeneratedCredentials()}
                   className="rounded-xl bg-chip px-3 py-1.5 text-xs font-extrabold text-ink"
                 >
@@ -412,7 +452,14 @@ export function ImportTraineesCsvPanel({
                   onClick={downloadGeneratedCredentials}
                   className="rounded-xl bg-inverse px-3 py-1.5 text-xs font-extrabold text-on-inverse"
                 >
-                  ⬇ Baixar senhas (CSV)
+                  Baixar senhas (CSV)
+                </button>
+                <button
+                  type="button"
+                  onClick={clearImportedCredentials}
+                  className="rounded-xl border border-done/40 bg-done-bg px-3 py-1.5 text-xs font-extrabold text-done-ink"
+                >
+                  Já copiei, ocultar
                 </button>
               </div>
             )}
@@ -423,7 +470,11 @@ export function ImportTraineesCsvPanel({
               {result.created.map((item) => (
                 <li key={item.user.id} className="select-text">
                   Linha {item.line}: {item.user.name} (@{item.user.username}) — senha temporária:{' '}
-                  <strong className="font-extrabold">{item.temporaryPassword}</strong>
+                  <strong className="font-mono font-extrabold">
+                    {revealImportedPasswords
+                      ? item.temporaryPassword
+                      : MASKED_PASSWORD_PLACEHOLDER}
+                  </strong>
                 </li>
               ))}
             </ul>
@@ -445,7 +496,10 @@ export function ImportTraineesCsvPanel({
       <div className="flex flex-wrap justify-end gap-2">
         <button
           type="button"
-          onClick={onCancel}
+          onClick={() => {
+            setResult(null);
+            onCancel();
+          }}
           className="rounded-xl border border-line px-4 py-2.5 text-sm font-extrabold text-muted"
         >
           Fechar

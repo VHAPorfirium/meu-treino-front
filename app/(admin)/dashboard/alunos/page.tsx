@@ -24,7 +24,6 @@ import {
 } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { limpar as limparCache } from '@/lib/api/cache-modulo';
-import { copyText } from '@/lib/clipboard';
 import { normalizeUsername } from '@/lib/auth/credentials';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
 import {
@@ -39,6 +38,10 @@ import {
   ImportTraineesCsvPanel,
 } from '@/components/dashboard/trainee-portfolio-panels';
 import { StatTile } from '@/components/trainee/stat-tile';
+import {
+  OneTimePasswordBanner,
+  useOneTimePassword,
+} from '@/components/ui/one-time-password-banner';
 import { ProgressPhotoImage } from '@/components/ui/progress-photo-image';
 
 type ProfileTab = 'summary' | 'workouts' | 'notes' | 'photos' | 'achievements';
@@ -116,22 +119,25 @@ export default function AlunosPage() {
   const [exportingCsv, setExportingCsv] = useState(false);
   const [cancelingLinkId, setCancelingLinkId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successBanner, setSuccessBanner] = useState<{
-    message: string;
-    copyValue?: string;
-  } | null>(null);
-  const [copiedBanner, setCopiedBanner] = useState(false);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const oneTimePassword = useOneTimePassword();
+  const dismissOneTimePassword = oneTimePassword.dismiss;
 
   const showError = useCallback((message: string | null) => {
     setErrorMessage(message);
     if (message) setSuccessBanner(null);
   }, []);
 
-  const showSuccess = useCallback((message: string | null, copyValue?: string) => {
-    setCopiedBanner(false);
-    setSuccessBanner(message ? { message, copyValue } : null);
-    if (message) setErrorMessage(null);
-  }, []);
+  const showSuccess = useCallback(
+    (message: string | null) => {
+      setSuccessBanner(message);
+      if (message) {
+        setErrorMessage(null);
+        dismissOneTimePassword();
+      }
+    },
+    [dismissOneTimePassword],
+  );
 
   const loadPortfolio = useCallback(async (traineeIdToSelect?: string) => {
     setLoadingPortfolio(true);
@@ -221,6 +227,7 @@ export default function AlunosPage() {
 
   function togglePanel(panel: ActivePortfolioPanel) {
     showError(null);
+    dismissOneTimePassword();
     setActivePanel((current) => (current === panel ? 'none' : panel));
   }
 
@@ -243,6 +250,7 @@ export default function AlunosPage() {
               onClick={() => {
                 showError(null);
                 showSuccess(null);
+                dismissOneTimePassword();
                 // Invalida o cache de 60s de usuários para refletir novos alunos aceitos na hora
                 limparCache('users:');
                 void loadPortfolio().catch((error) =>
@@ -324,31 +332,25 @@ export default function AlunosPage() {
           </p>
         )}
 
+        {oneTimePassword.notice && (
+          <OneTimePasswordBanner
+            notice={oneTimePassword.notice}
+            onToggleReveal={oneTimePassword.toggleReveal}
+            onMarkCopied={oneTimePassword.markCopied}
+            onConfirmCopied={oneTimePassword.confirmCopied}
+          />
+        )}
+
         {successBanner && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-done/40 bg-done-bg p-3 text-sm font-bold text-done-ink">
-            <span className="select-text">{successBanner.message}</span>
-            <div className="flex items-center gap-2">
-              {successBanner.copyValue && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (await copyText(successBanner.copyValue!)) {
-                      setCopiedBanner(true);
-                    }
-                  }}
-                  className="rounded-xl bg-card px-3 py-1 text-xs font-extrabold text-ink"
-                >
-                  {copiedBanner ? '✓ Copiado' : 'Copiar acesso'}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setSuccessBanner(null)}
-                className="underline"
-              >
-                fechar
-              </button>
-            </div>
+            <span className="select-text">{successBanner}</span>
+            <button
+              type="button"
+              onClick={() => setSuccessBanner(null)}
+              className="underline"
+            >
+              fechar
+            </button>
           </div>
         )}
 
@@ -357,10 +359,14 @@ export default function AlunosPage() {
             onCancel={() => setActivePanel('none')}
             onCreated={async (created, temporaryPassword) => {
               setActivePanel('none');
-              showSuccess(
-                `Aluno cadastrado e vinculado: ${created.name} (@${created.username}). Senha temporária: ${temporaryPassword}`,
-                `Acesso Ritmo\nApelido: ${created.username}\nSenha temporária: ${temporaryPassword}`,
-              );
+              setErrorMessage(null);
+              setSuccessBanner(null);
+              oneTimePassword.show({
+                headline: `Aluno cadastrado e vinculado: ${created.name} (@${created.username})`,
+                username: created.username,
+                temporaryPassword,
+                copyLabel: 'Copiar acesso',
+              });
               limparCache('users:');
               await loadPortfolio(created.id);
             }}

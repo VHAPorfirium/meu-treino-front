@@ -270,6 +270,9 @@ export default function PlatformAdminPage() {
 
         {activeTab === 'audit' && (
           <AdminAuditLogsTab
+            initialScope={
+              overview?.scope ?? (user?.isPlatformAdmin ? 'platform' : 'academy')
+            }
             initialIpFilter={auditIpFilter}
             refreshSignal={refreshSeq}
             onClearInitialIp={() => setAuditIpFilter('')}

@@ -12,6 +12,7 @@ export interface AuthUser {
   name: string;
   username: string;
   mustChangePassword: boolean;
+  isPlatformAdmin?: boolean;
 }
 
 export interface ProfileChoice {
@@ -576,7 +577,10 @@ export interface HttpMetricsSnapshot {
   slowestRoutes: RouteMetricSummary[];
 }
 
+export type AdminAuditScope = 'academy' | 'platform';
+
 export interface AdminOverview {
+  scope?: AdminAuditScope;
   generatedAt: string;
   externalGrafanaUrl: string | null;
   database: {
@@ -649,23 +653,28 @@ export interface AdminAccessLogUser {
 export interface AdminAccessLogItem {
   id: string;
   event: string;
-  userId: string | null;
-  actorUserId: string | null;
+  eventLabel?: string;
+  category?: 'acesso' | 'contas' | 'vinculos' | 'seguranca';
+  summary?: string;
+  detail?: string | null;
+  userId?: string | null;
+  actorUserId?: string | null;
   identifierMasked: string | null;
-  ip: string;
-  userAgent: string | null;
-  method: string | null;
-  path: string | null;
-  statusCode: number | null;
-  reason: string | null;
-  requestId: string | null;
-  durationMs: number | null;
+  ip?: string;
+  userAgent?: string | null;
+  method?: string | null;
+  path?: string | null;
+  statusCode?: number | null;
+  reason?: string | null;
+  requestId?: string | null;
+  durationMs?: number | null;
   createdAt: string;
   user: AdminAccessLogUser | null;
   actor: AdminAccessLogUser | null;
 }
 
 export interface AdminAccessLogPage {
+  scope?: AdminAuditScope;
   items: AdminAccessLogItem[];
   total: number;
   limit: number;
