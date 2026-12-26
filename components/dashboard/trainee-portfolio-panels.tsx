@@ -22,6 +22,7 @@ import {
   buildTraineesCsvTemplate,
   formatImportedCredentialsText,
 } from '@/lib/dashboard/trainees-csv';
+import { EmptyState } from '@/components/ui/screen-states';
 
 function describeError(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback;
@@ -522,10 +523,12 @@ export function ImportTraineesCsvPanel({
 /** Envio de recado em massa para todos os alunos vinculados ou seleção específica. */
 export function BroadcastNotePanel({
   trainees,
+  onAddTrainee,
   onCancel,
   onSent,
 }: {
   trainees: UserSummary[];
+  onAddTrainee: () => void;
   onCancel: () => void;
   onSent: (sentCount: number) => void;
 }) {
@@ -587,9 +590,13 @@ export function BroadcastNotePanel({
       </div>
 
       {trainees.length === 0 ? (
-        <p className="rounded-xl bg-chip p-3 text-xs font-bold text-muted">
-          Cadastre ou vincule pelo menos um aluno para enviar recados em massa.
-        </p>
+        <EmptyState
+          title="Você ainda não tem alunos"
+          action={{ label: 'Novo aluno', onClick: onAddTrainee }}
+          isInline
+        >
+          Cadastre ou vincule pelo menos um para enviar recados.
+        </EmptyState>
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
