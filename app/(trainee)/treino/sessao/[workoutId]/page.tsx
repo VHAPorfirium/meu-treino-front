@@ -29,10 +29,20 @@ import { triggerHaptic } from '@/lib/haptics';
 import { unlockAudio } from '@/lib/audio';
 import { ChallengeCompletedCelebration } from '@/components/programs/challenge-completed-celebration';
 import { useCurrentProgram } from '@/lib/programs/use-current-program';
+import { ResumeSessionCard } from '@/components/workout/resume-session-card';
 import { WorkoutSessionHeader } from '@/components/workout/workout-session-header';
 import { WorkoutStepBar } from '@/components/workout/workout-step-bar';
+import { nomeExercicio } from '@/lib/exercicios/modo';
 import { summarizeWorkoutProgress } from '@/lib/workout/set-progress';
 import { canStartWorkout } from '@/lib/workout/empty-workout-guard';
+
+const FINISH_SECTION_ID = 'finalizar-treino';
+const exerciseSectionId = (workoutExerciseId: string) => `exercicio-${workoutExerciseId}`;
+
+/** O servidor não tem mais a sessão: ela ficou esquecida sem marcações e foi descartada. */
+const isSessionNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
+const SESSION_NOT_FOUND_MESSAGE =
+  'Esta sessão não está mais aberta. Atualizamos a tela para você começar de novo.';
 
 /** '2026-09-21' -> 'segunda, 21/09' */
 function rotuloData(iso: string): string {
@@ -56,6 +66,8 @@ export default function WorkoutSessionPage() {
   const [log, setLog] = useState<WorkoutLog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // true = a sessão já estava aberta quando a tela carregou (o aluno está voltando)
+  const [isResumedSession, setIsResumedSession] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pendingOps, setPendingOps] = useState(0);
   const [pendingWe, setPendingWe] = useState<Set<string>>(new Set());
@@ -80,6 +92,8 @@ export default function WorkoutSessionPage() {
     setRascunhoPronto(false);
     setError(null);
     try {
+      // envia antes o que ficou marcado sem rede, para a sessão voltar completa
+      await flush().catch(() => undefined);
       const res = await workoutsApi.session(workoutId);
       if (seq !== loadSeqRef.current) return;
 
@@ -112,6 +126,7 @@ export default function WorkoutSessionPage() {
       }
       setData(res);
       setLog(res.workoutLog);
+      setIsResumedSession(res.status === 'em_andamento');
       setRascunhoPronto(true);
     } catch (e) {
       if (seq !== loadSeqRef.current) return;
@@ -206,6 +221,12 @@ export default function WorkoutSessionPage() {
     return promise;
   }
 
+  async function reloadAfterSessionNotFound() {
+    setTimer(null);
+    await load();
+    setError(SESSION_NOT_FOUND_MESSAGE);
+  }
+
   /** Marcação idempotente: tenta enviar; se estiver offline, fica na fila (E5). */
   async function handlePatch(weId: string, payload: PatchExercisePayload) {
     try {
@@ -246,6 +267,10 @@ export default function WorkoutSessionPage() {
         return { ...prev, exerciseLogs: [...others, merged] };
       });
     } catch (e) {
+      if (isSessionNotFound(e)) {
+        await reloadAfterSessionNotFound();
+        return;
+      }
       setError(
         e instanceof ApiError
           ? e.message
@@ -302,6 +327,10 @@ export default function WorkoutSessionPage() {
       // volta como COMPLETED e a comemoração (com vibração forte) abre sozinha
       await loadCurrentProgram();
     } catch (e) {
+      if (isSessionNotFound(e)) {
+        await reloadAfterSessionNotFound();
+        return;
+      }
       setError(e instanceof ApiError ? e.message : 'Sem conexão — tente finalizar depois.');
     } finally {
       setBusy(false);
@@ -325,6 +354,12 @@ export default function WorkoutSessionPage() {
   );
   const pendingCount = progress.pendingExercises;
   const currentExerciseId = progress.currentExerciseId;
+  const currentExercise = workout?.exercises.find((item) => item.id === currentExerciseId);
+
+  function scrollToResumePoint() {
+    const sectionId = currentExerciseId ? exerciseSectionId(currentExerciseId) : FINISH_SECTION_ID;
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   return (
     <>
@@ -340,6 +375,13 @@ export default function WorkoutSessionPage() {
             exercises={workout.exercises}
             exerciseLogById={logMap}
             currentExerciseId={currentExerciseId}
+          />
+        )}
+
+        {isResumedSession && log && !concluidoHoje && (
+          <ResumeSessionCard
+            currentExerciseName={currentExercise && nomeExercicio(currentExercise.exercise)}
+            onResume={scrollToResumePoint}
           />
         )}
 
@@ -430,25 +472,26 @@ export default function WorkoutSessionPage() {
         {rascunhoPronto &&
           isLastPerformanceLoaded &&
           workout?.exercises.map((item) => (
-            <ExerciseCard
-              key={item.id}
-              item={item}
-              log={logMap[item.id]}
-              disabled={concluidoHoje}
-              pending={pendingWe.has(item.id)}
-              onPatch={handlePatch}
-              rascunho={rascunhos[item.id]}
-              onRascunho={onRascunho}
-              lastPerformance={lastPerformanceByWorkoutExerciseId[item.id]}
-              isCurrent={item.id === currentExerciseId && Boolean(log)}
-              onTimer={(s, label) =>
-                s && s > 0 && setTimer({ id: nextTimerId.current++, seconds: s, label })
-              }
-            />
+            <div key={item.id} id={exerciseSectionId(item.id)} className="scroll-mt-24">
+              <ExerciseCard
+                item={item}
+                log={logMap[item.id]}
+                disabled={concluidoHoje}
+                pending={pendingWe.has(item.id)}
+                onPatch={handlePatch}
+                rascunho={rascunhos[item.id]}
+                onRascunho={onRascunho}
+                lastPerformance={lastPerformanceByWorkoutExerciseId[item.id]}
+                isCurrent={item.id === currentExerciseId && Boolean(log)}
+                onTimer={(s, label) =>
+                  s && s > 0 && setTimer({ id: nextTimerId.current++, seconds: s, label })
+                }
+              />
+            </div>
           ))}
 
         {workout && log && !concluidoHoje && (
-          <div className="pt-1">
+          <div id={FINISH_SECTION_ID} className="scroll-mt-24 pt-1">
             <Button className="w-full py-4 text-[18px]" disabled={busy} onClick={complete}>
               {busy ? 'Salvando…' : 'Finalizar treino'}
             </Button>
