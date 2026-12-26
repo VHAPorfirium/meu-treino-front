@@ -31,6 +31,7 @@ import { ChallengeCompletedCelebration } from '@/components/programs/challenge-c
 import { useCurrentProgram } from '@/lib/programs/use-current-program';
 import { WorkoutSessionHeader } from '@/components/workout/workout-session-header';
 import { WorkoutStepBar } from '@/components/workout/workout-step-bar';
+import { summarizeWorkoutProgress } from '@/lib/workout/set-progress';
 
 /** '2026-09-21' -> 'segunda, 21/09' */
 function rotuloData(iso: string): string {
@@ -317,13 +318,12 @@ export default function WorkoutSessionPage() {
   // E9 — o servidor é quem diz se o treino de hoje já foi concluído. O front não
   // deduz mais isso da ausência de sessão (era o que fazia o treino "renascer").
   const concluidoHoje = data?.status === 'concluido';
-  const total = workout?.exercises.length ?? 0;
-  const marked = log?.exerciseLogs.length ?? 0;
-  const pendingCount = total - marked;
-  // exercício "da vez": o primeiro ainda sem marcação — fica destacado e aberto
-  const currentExerciseId = concluidoHoje
-    ? undefined
-    : workout?.exercises.find((exerciseItem) => !logMap[exerciseItem.id])?.id;
+  const progress = useMemo(
+    () => summarizeWorkoutProgress(workout?.exercises ?? [], logMap, concluidoHoje),
+    [workout?.exercises, logMap, concluidoHoje],
+  );
+  const pendingCount = progress.pendingExercises;
+  const currentExerciseId = progress.currentExerciseId;
 
   return (
     <>
@@ -370,10 +370,33 @@ export default function WorkoutSessionPage() {
         )}
 
         {workout && concluidoHoje && (
-          <div className="rounded-2xl border border-done bg-done-bg p-4 text-center">
-            <p className="text-2xl">✅</p>
-            <p className="mt-1 font-extrabold text-done-ink">Treino concluído!</p>
-            <p className="text-sm text-muted">Mandou bem 💪</p>
+          <div
+            className={`rounded-2xl border p-4 text-center ${
+              progress.completedExercises === progress.totalExercises && progress.totalExercises > 0
+                ? 'border-done bg-done-bg'
+                : 'border-gold bg-gold-bg'
+            }`}
+          >
+            <p className="text-2xl">
+              {progress.completedExercises === progress.totalExercises && progress.totalExercises > 0
+                ? '✅'
+                : '📋'}
+            </p>
+            <p
+              className={`mt-1 font-extrabold ${
+                progress.completedExercises === progress.totalExercises && progress.totalExercises > 0
+                  ? 'text-done-ink'
+                  : 'text-gold'
+              }`}
+            >
+              {progress.completedExercises === progress.totalExercises && progress.totalExercises > 0
+                ? 'Treino concluído!'
+                : 'Treino finalizado'}
+            </p>
+            <p className="text-sm font-semibold text-muted">
+              {progress.completedExercises} de {progress.totalExercises} exercícios concluídos ·{' '}
+              {progress.completedSets}/{progress.prescribedSets} séries ({progress.completionPct}%)
+            </p>
             {data?.proximaLiberacao && (
               <p className="mt-2 text-xs font-bold text-muted2">
                 Volta a liberar {rotuloData(data.proximaLiberacao)}
@@ -419,6 +442,9 @@ export default function WorkoutSessionPage() {
               <p className="mt-2.5 text-center text-xs font-semibold text-muted2">
                 Faltam {pendingCount} exercício{pendingCount > 1 ? 's' : ''} pendente
                 {pendingCount > 1 ? 's' : ''}
+                {progress.inProgressExercises > 0
+                  ? ` (${progress.inProgressExercises} em andamento · ${progress.completedSets}/${progress.prescribedSets} séries)`
+                  : ''}
               </p>
             )}
           </div>

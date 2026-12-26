@@ -1,6 +1,6 @@
 export type Role = 'ADMIN' | 'RECEPTION' | 'PERSONAL' | 'TRAINEE';
 export type LinkStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'ENDED';
-export type ExerciseStatus = 'DONE' | 'SKIPPED' | 'REPLACED';
+export type ExerciseStatus = 'IN_PROGRESS' | 'DONE' | 'SKIPPED' | 'REPLACED';
 /** E10 — REPS = séries × repetições (+ carga) · TIME = duração (cardio, prancha). */
 export type ExerciseMode = 'REPS' | 'TIME';
 /** Status do treino de hoje (E9). */

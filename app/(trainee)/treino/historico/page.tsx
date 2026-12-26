@@ -99,7 +99,11 @@ export default function HistoricoPage() {
   const completedEntriesOfMonth = entriesOfMonth.filter((historyEntry) => historyEntry.completed);
   const doneExercisesOfMonth = completedEntriesOfMonth.reduce(
     (sum, historyEntry) =>
-      sum + historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status !== 'SKIPPED').length,
+      sum +
+      historyEntry.exerciseLogs.filter(
+        (exerciseLog) =>
+          exerciseLog.status === 'DONE' || exerciseLog.status === 'REPLACED',
+      ).length,
     0,
   );
 
@@ -258,11 +262,22 @@ function HistoryEntryCard({
   onToggle: () => void;
 }) {
   const entryDate = new Date(historyEntry.date);
-  const performedCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status !== 'SKIPPED').length;
-  const skippedCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'SKIPPED').length;
-  const replacedCount = historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'REPLACED').length;
+  const performedCount = historyEntry.exerciseLogs.filter(
+    (exerciseLog) =>
+      exerciseLog.status === 'DONE' || exerciseLog.status === 'REPLACED',
+  ).length;
+  const inProgressCount = historyEntry.exerciseLogs.filter(
+    (exerciseLog) => exerciseLog.status === 'IN_PROGRESS',
+  ).length;
+  const skippedCount = historyEntry.exerciseLogs.filter(
+    (exerciseLog) => exerciseLog.status === 'SKIPPED',
+  ).length;
+  const replacedCount = historyEntry.exerciseLogs.filter(
+    (exerciseLog) => exerciseLog.status === 'REPLACED',
+  ).length;
   const summaryParts = [
-    `${historyEntry.exerciseLogs.length} exercício${historyEntry.exerciseLogs.length === 1 ? '' : 's'}`,
+    `${performedCount}/${historyEntry.exerciseLogs.length} concluído${performedCount === 1 ? '' : 's'}`,
+    inProgressCount ? `${inProgressCount} parcial${inProgressCount > 1 ? 'is' : ''}` : '',
     skippedCount ? `${skippedCount} pulado${skippedCount > 1 ? 's' : ''}` : '',
     replacedCount ? `${replacedCount} trocado${replacedCount > 1 ? 's' : ''}` : '',
   ].filter(Boolean);
@@ -282,7 +297,7 @@ function HistoryEntryCard({
             {historyEntry.completed ? summaryParts.join(' · ') : 'Em aberto'}
           </span>
         </span>
-        <Pill tone={!historyEntry.completed ? 'neutral' : skippedCount ? 'skip' : 'done'}>
+        <Pill tone={!historyEntry.completed ? 'neutral' : skippedCount || inProgressCount ? 'skip' : 'done'}>
           {performedCount}/{historyEntry.exerciseLogs.length}
         </Pill>
       </button>
