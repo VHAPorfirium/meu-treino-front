@@ -71,7 +71,6 @@ export function ConnectionStatus() {
       {!online ? (
         <div className="flex items-center justify-between gap-2 bg-skip px-4 py-2 text-xs font-bold text-on-skip shadow-md">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="animate-pulse text-sm">⚡</span>
             <span className="truncate">
               Modo Offline · {pending} altera{pending === 1 ? 'ção' : 'ções'} salva{pending === 1 ? '' : 's'} no aparelho
             </span>
@@ -88,7 +87,6 @@ export function ConnectionStatus() {
       ) : pending > 0 ? (
         <div className="flex items-center justify-between gap-2 bg-brand px-4 py-2 text-xs font-bold text-white shadow-md">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="animate-spin text-sm">🔄</span>
             <span className="truncate">
               Sincronizando {pending} marcaç{pending === 1 ? 'ão' : 'ões'} com o servidor…
             </span>

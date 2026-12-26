@@ -125,7 +125,7 @@ export function PushOptIn() {
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3">
       <p className="text-xs font-semibold text-muted">
-        🔔 Receber aviso de treino novo e recados do personal?
+        Receber aviso de treino novo e recados do personal?
       </p>
       <button
         onClick={enable}
