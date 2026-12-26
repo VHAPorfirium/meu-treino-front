@@ -1,18 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import type { Exercise } from '@/lib/types';
 import { exercisesApi } from '@/lib/api/endpoints';
-import {
-  equipamentoExercicio,
-  musculoExercicio,
-  nomeExercicio,
-} from '@/lib/exercicios/modo';
+import { nomeExercicio, resumoExercicio } from '@/lib/exercicios/modo';
+import { ExerciseMediaView } from '@/components/exercises/exercise-media-view';
 import { useModalDismiss } from '@/lib/navigation/use-modal-dismiss';
-
-const STRIPE =
-  'repeating-linear-gradient(135deg,rgb(var(--color-chip)) 0 6px,rgb(var(--color-line)) 6px 12px)';
 
 /**
  * E12 — ver o GIF do exercício na hora de montar o treino.
@@ -49,8 +42,6 @@ export function GifModal({
 
   useModalDismiss(onClose);
 
-  const midia = completo.gifUrl ?? completo.thumbnailUrl;
-
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
@@ -70,7 +61,7 @@ export function GifModal({
               {nomeExercicio(completo)}
             </h3>
             <p className="mt-0.5 text-xs font-semibold text-muted2">
-              {musculoExercicio(completo)} · {equipamentoExercicio(completo)}
+              {resumoExercicio(completo)}
             </p>
           </div>
           <button
@@ -81,19 +72,14 @@ export function GifModal({
           </button>
         </div>
 
-        {midia ? (
-          <Image
-            src={midia}
-            alt={nomeExercicio(completo)}
-            width={420}
-            height={420}
-            className="w-full rounded-2xl bg-white object-contain"
-            unoptimized
-            priority
-          />
-        ) : (
-          <div className="h-56 w-full rounded-2xl" style={{ background: STRIPE }} />
-        )}
+        <ExerciseMediaView
+          exercise={completo}
+          whenThereIsNone={
+            completo.createdById
+              ? 'Sem foto ou vídeo. Edite o exercício para incluir.'
+              : 'Sem foto ou vídeo.'
+          }
+        />
 
         {completo.instructions && (
           <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink2">

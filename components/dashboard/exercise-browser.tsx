@@ -1,7 +1,6 @@
 'use client';
 
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
 import type {
   ConfigExercicio,
   EquipamentoOpcao,
@@ -10,11 +9,7 @@ import type {
   MuscleGroup,
   PaginatedExercises,
 } from '@/lib/types';
-import {
-  equipamentoExercicio,
-  musculoExercicio,
-  nomeExercicio,
-} from '@/lib/exercicios/modo';
+import { nomeExercicio, resumoExercicio } from '@/lib/exercicios/modo';
 import {
   deriveCatalogViewState,
   matchesFixedExerciseSearch,
@@ -25,10 +20,8 @@ import { FilterChip } from '@/components/dashboard/filter-chip';
 import { exercisesApi, muscleGroupsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/screen-states';
+import { ExerciseThumb } from '@/components/exercises/exercise-thumb';
 import { NavIcon } from '@/components/ui/nav-icons';
-
-const STRIPE =
-  'repeating-linear-gradient(135deg,rgb(var(--color-chip)) 0 6px,rgb(var(--color-line)) 6px 12px)';
 
 const PAGE_SIZES = [24, 48, 96, 200];
 
@@ -322,7 +315,7 @@ export function ExerciseBrowser({
                       aria-label={`Ver o GIF de ${displayName}`}
                       className="group relative shrink-0 rounded-xl"
                     >
-                      <Thumb url={ex.thumbnailUrl} />
+                      <ExerciseThumb url={ex.thumbnailUrl} />
                       <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/0 text-transparent transition group-hover:bg-black/55 group-hover:text-white">
                         <NavIcon name="play" className="h-5 w-5" />
                       </span>
@@ -347,7 +340,7 @@ export function ExerciseBrowser({
                           )}
                         </p>
                         <p className="mt-0.5 text-xs font-semibold text-muted2">
-                          {musculoExercicio(ex)} · {equipamentoExercicio(ex)}
+                          {resumoExercicio(ex)}
                         </p>
                       </div>
                       <span
@@ -430,34 +423,24 @@ export function ExerciseBrowser({
                     type="button"
                     onClick={() => setVendoGif(ex)}
                     title={`Ver ${displayName} em movimento`}
-                    className="block w-full flex-1 text-left"
+                    className="relative flex w-full flex-1 flex-col text-left"
                   >
-                    {ex.thumbnailUrl ? (
-                      <Image
-                        src={ex.thumbnailUrl}
-                        alt={displayName}
-                        width={200}
-                        height={120}
-                        className="h-28 w-full bg-white object-cover"
-                        unoptimized
-                      />
-                    ) : (
-                      <div className="h-28" style={{ background: STRIPE }} />
+                    {/* sobre a foto: ao lado do nome, cortava justo o que diferencia dois parecidos */}
+                    {ex.createdById && (
+                      <span className="absolute left-2 top-2 rounded-full bg-card px-2 py-0.5 text-xs font-extrabold text-brand-ink">
+                        Próprio
+                      </span>
                     )}
-                    <div className="px-3 pt-3">
+                    <ExerciseThumb url={ex.thumbnailUrl} className="h-28 w-full" />
+                    <div className="w-full px-3 pt-3">
                       <p
                         title={displayName}
-                        className="flex items-start justify-between gap-1.5 text-[13px] font-extrabold leading-snug"
+                        className="line-clamp-3 text-[13px] font-extrabold leading-snug"
                       >
-                        <span className="line-clamp-2">{displayName}</span>
-                        {ex.createdById && (
-                          <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-xs font-extrabold text-brand-ink">
-                            Próprio
-                          </span>
-                        )}
+                        {displayName}
                       </p>
                       <p className="mt-1 truncate text-xs font-semibold text-muted2">
-                        {musculoExercicio(ex)} · {equipamentoExercicio(ex)}
+                        {resumoExercicio(ex)}
                       </p>
                     </div>
                   </button>
@@ -607,20 +590,5 @@ function CampoConfig({
         className="mt-1 w-full rounded-lg border border-line bg-paper px-2 py-1.5 text-center text-sm font-extrabold text-ink focus:border-brand focus:outline-none"
       />
     </label>
-  );
-}
-
-function Thumb({ url }: { url: string | null }) {
-  return url ? (
-    <Image
-      src={url}
-      alt=""
-      width={44}
-      height={44}
-      className="h-11 w-11 rounded-xl bg-white object-cover"
-      unoptimized
-    />
-  ) : (
-    <div className="h-11 w-11 rounded-xl" style={{ background: STRIPE }} />
   );
 }

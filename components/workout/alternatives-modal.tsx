@@ -2,7 +2,6 @@
 
 import { useCallback } from 'react';
 import { equipamentoExercicio, nomeExercicio } from '@/lib/exercicios/modo';
-import Image from 'next/image';
 import type { AlternativeExercise } from '@/lib/types';
 import { exercisesApi } from '@/lib/api/endpoints';
 import { triggerHaptic } from '@/lib/haptics';
@@ -10,10 +9,8 @@ import { useModalDismiss } from '@/lib/navigation/use-modal-dismiss';
 import { useAsyncData } from '@/lib/hooks/use-async-data';
 import { AsyncContent } from '@/components/ui/async-content';
 import { EmptyState } from '@/components/ui/screen-states';
+import { ExerciseThumb } from '@/components/exercises/exercise-thumb';
 import { NavIcon } from '@/components/ui/nav-icons';
-
-const STRIPE =
-  'repeating-linear-gradient(135deg,rgb(var(--color-chip)) 0 6px,rgb(var(--color-line)) 6px 12px)';
 
 export function AlternativesModal({
   exerciseId,
@@ -84,21 +81,7 @@ export function AlternativesModal({
               }}
               className="flex w-full items-center gap-3.5 rounded-2xl border border-line bg-card p-3 text-left transition active:scale-[0.98]"
             >
-              {alt.thumbnailUrl ? (
-                <Image
-                  src={alt.thumbnailUrl}
-                  alt={nomeExercicio(alt)}
-                  width={56}
-                  height={56}
-                  className="h-14 w-14 shrink-0 rounded-xl bg-card object-cover"
-                  unoptimized
-                />
-              ) : (
-                <div
-                  className="h-14 w-14 shrink-0 rounded-xl"
-                  style={{ background: STRIPE }}
-                />
-              )}
+              <ExerciseThumb url={alt.thumbnailUrl} className="h-14 w-14 rounded-xl" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-base font-extrabold leading-tight text-ink">
                   {nomeExercicio(alt)}
