@@ -6,15 +6,18 @@ import { roleLabel } from '@/lib/auth/storage';
 import { triggerHaptic } from '@/lib/haptics';
 import { applyThemePreference, readInitialIsDark } from '@/lib/theme';
 import { NavIcon } from '@/components/ui/nav-icons';
+import { BackButton } from '@/components/navigation/back-button';
+import { TrainerSignature } from '@/components/trainee/trainer-signature';
 
 export function AppHeader({
   title,
-  subtitle,
   eyebrow,
+  backFallbackHref,
 }: {
   title: string;
-  subtitle?: string;
   eyebrow?: string;
+  /** Mostra o voltar; é para onde ele leva quem abriu o app direto nesta tela. */
+  backFallbackHref?: string;
 }) {
   const { linkedProfiles, switchProfile, logout } = useAuth();
   const [isDark, setIsDark] = useState(false);
@@ -55,16 +58,17 @@ export function AppHeader({
   return (
     <header className="safe-top sticky top-0 z-20 w-full border-b border-line bg-paper/95 px-4 pb-3.5 backdrop-blur sm:px-5">
       <div className="flex items-center justify-between gap-2 sm:gap-3">
+        {backFallbackHref && <BackButton fallbackHref={backFallbackHref} />}
         <div className="min-w-0 flex-1">
           {eyebrow && (
-            <p className="truncate text-[11.5px] font-bold uppercase tracking-wider text-muted2">
+            <p className="truncate text-[13px] font-semibold text-muted first-letter:uppercase">
               {eyebrow}
             </p>
           )}
           <h1 className="truncate font-display text-[20px] font-extrabold leading-tight tracking-tight text-ink sm:text-[24px]">
             {title}
           </h1>
-          {subtitle && <p className="mt-0.5 truncate text-xs text-muted2">{subtitle}</p>}
+          <TrainerSignature />
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
@@ -75,7 +79,7 @@ export function AppHeader({
               disabled={switching}
               onClick={() => void handleSwitch(p.role)}
               title={`Alternar para ${roleLabel(p.role)} (@${p.username})`}
-              className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-1.5 text-[11px] font-extrabold text-brand-ink transition active:scale-95 disabled:opacity-50 sm:px-3 sm:text-xs"
+              className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-1.5 text-xs font-extrabold text-brand-ink transition active:scale-95 disabled:opacity-50 sm:px-3 sm:text-xs"
             >
               <NavIcon name="switch" className="h-3.5 w-3.5" />
               <span>{roleLabel(p.role)}</span>
@@ -86,7 +90,7 @@ export function AppHeader({
             onClick={toggleTheme}
             aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
             title="Alternar modo claro / escuro para academia"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-chip text-ink transition active:scale-90"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-chip text-ink transition active:scale-90"
           >
             <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
           </button>
@@ -96,7 +100,7 @@ export function AppHeader({
               triggerHaptic('light');
               void logout();
             }}
-            className="rounded-full bg-chip px-2.5 py-1.5 text-xs font-bold text-muted transition active:scale-95 sm:px-3"
+            className="h-10 rounded-full bg-chip px-3.5 text-[13px] font-bold text-muted transition active:scale-95"
           >
             Sair
           </button>
