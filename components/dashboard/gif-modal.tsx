@@ -9,6 +9,7 @@ import {
   musculoExercicio,
   nomeExercicio,
 } from '@/lib/exercicios/modo';
+import { useModalDismiss } from '@/lib/navigation/use-modal-dismiss';
 
 const STRIPE =
   'repeating-linear-gradient(135deg,rgb(var(--color-chip)) 0 6px,rgb(var(--color-line)) 6px 12px)';
@@ -46,12 +47,7 @@ export function GifModal({
     };
   }, [exercise.id]);
 
-  // fechar com Esc é o reflexo de quem usa teclado (o admin é desktop)
-  useEffect(() => {
-    const aoTeclar = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', aoTeclar);
-    return () => window.removeEventListener('keydown', aoTeclar);
-  }, [onClose]);
+  useModalDismiss(onClose);
 
   const midia = completo.gifUrl ?? completo.thumbnailUrl;
 

@@ -46,7 +46,7 @@ export function FiltroAluno({
         ))}
       </div>
       {value === '' && alunos.length > 0 && (
-        <p className="mt-1.5 text-[11px] font-semibold text-muted2">
+        <p className="mt-1.5 text-xs font-semibold text-muted2">
           {hint ?? 'Toque em um aluno para acompanhar carga, sequência e progresso individual.'}
         </p>
       )}

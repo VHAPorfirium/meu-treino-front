@@ -1,5 +1,7 @@
 'use client';
 
+import { EmptyState } from '@/components/ui/screen-states';
+
 // Gráficos inline, sem dependências. Adaptados automaticamente ao tema claro/escuro.
 
 export function BarChart({
@@ -12,7 +14,7 @@ export function BarChart({
   height?: number;
 }) {
   if (data.length === 0)
-    return <p className="py-8 text-center text-sm text-muted2">Sem dados.</p>;
+    return <EmptyState title="Sem dados neste período" isInline>Os números aparecem depois do primeiro treino concluído.</EmptyState>;
   const max = Math.max(...data.map((d) => d.value), 1);
 
   return (
@@ -21,7 +23,7 @@ export function BarChart({
         const pct = Math.max(0, Math.min(100, (d.value / max) * 100));
         return (
           <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center gap-1">
-            <span className="text-[11px] font-extrabold text-muted">{d.value}</span>
+            <span className="text-xs font-extrabold text-muted">{d.value}</span>
             <div className="flex w-full flex-1 items-end justify-center">
               <div
                 className="w-full max-w-[36px] rounded-t-md"
@@ -32,7 +34,7 @@ export function BarChart({
                 }}
               />
             </div>
-            <span className="max-w-full truncate text-[10px] font-bold text-muted2">
+            <span className="max-w-full truncate text-xs font-bold text-muted2">
               {d.label}
             </span>
           </div>
@@ -52,7 +54,7 @@ export function LineChart({
   height?: number;
 }) {
   if (points.length === 0)
-    return <p className="py-8 text-center text-sm text-muted2">Sem dados.</p>;
+    return <EmptyState title="Sem dados neste período" isInline>Os números aparecem depois do primeiro treino concluído.</EmptyState>;
   const max = Math.max(...points.map((p) => p.value), 1);
   const min = Math.min(...points.map((p) => p.value), 0);
   const range = max - min || 1;
@@ -101,7 +103,7 @@ export function LineChart({
           </g>
         ))}
       </svg>
-      <div className="flex justify-between text-[10px] font-bold text-muted2">
+      <div className="flex justify-between text-xs font-bold text-muted2">
         <span>{points[0].label}</span>
         <span>{points[points.length - 1].label}</span>
       </div>

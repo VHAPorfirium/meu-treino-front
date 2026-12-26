@@ -1,11 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { Exercise, ExerciseMode, Workout } from '@/lib/types';
+import { useState } from 'react';
+import type { Exercise, ExerciseMode } from '@/lib/types';
 import { workoutsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { modoSugerido, nomeExercicio } from '@/lib/exercicios/modo';
-import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
+import { useAsyncData } from '@/lib/hooks/use-async-data';
+import { useModalDismiss } from '@/lib/navigation/use-modal-dismiss';
+import { ProgramTypeIcon } from '@/components/programs/program-type-icon';
+import { AsyncContent } from '@/components/ui/async-content';
+import { EmptyState } from '@/components/ui/screen-states';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const INPUT_CLASS_NAME =
   'w-full rounded-xl border border-line bg-paper px-3 py-2 text-center text-base font-bold text-ink focus:border-brand focus:outline-none';
@@ -20,7 +25,8 @@ export function AddToWorkoutModal({
   onClose: () => void;
   onAdded: (workoutName: string) => void;
 }) {
-  const [workouts, setWorkouts] = useState<Workout[] | null>(null);
+  const loadedWorkouts = useAsyncData(workoutsApi.list);
+  const workouts = loadedWorkouts.data;
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<string | null>(null);
   const [exerciseMode, setExerciseMode] = useState<ExerciseMode>(() => modoSugerido(exercise));
   const [setsCount, setSetsCount] = useState('3');
@@ -29,19 +35,6 @@ export function AddToWorkoutModal({
   const [restSeconds, setRestSeconds] = useState('60');
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    workoutsApi
-      .list()
-      .then(setWorkouts)
-      .catch((error) =>
-        setErrorMessage(
-          error instanceof ApiError
-            ? error.message
-            : 'Não foi possível carregar seus treinos.',
-        ),
-      );
-  }, []);
 
   async function confirmAddition() {
     const selectedWorkout = workouts?.find((workout) => workout.id === selectedWorkoutId);
@@ -83,13 +76,7 @@ export function AddToWorkoutModal({
     }
   }
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useModalDismiss(onClose);
 
   return (
     <div
@@ -104,7 +91,7 @@ export function AddToWorkoutModal({
       <div className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-3xl bg-paper md:rounded-3xl">
         <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-5">
           <div className="min-w-0">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">Adicionar a um treino</p>
+            <p className="text-xs font-extrabold text-muted2">Adicionar a um treino</p>
             <h2 className="truncate font-display text-[20px] font-extrabold">{nomeExercicio(exercise)}</h2>
           </div>
           <button onClick={onClose} className="shrink-0 rounded-full bg-chip px-3 py-1.5 text-xs font-bold text-muted">
@@ -114,8 +101,19 @@ export function AddToWorkoutModal({
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-4">
           <div className="space-y-1.5">
-            {workouts === null && !errorMessage && <p className="text-sm text-muted2">Carregando treinos…</p>}
-            {workouts?.length === 0 && !errorMessage && <p className="text-sm text-muted2">Crie um treino primeiro.</p>}
+            <AsyncContent resource={loadedWorkouts} errorTitle="Não deu para carregar os treinos" isInline>
+              {(availableWorkouts) =>
+                availableWorkouts.length > 0 ? null : (
+                  <EmptyState
+                    title="Nenhum treino criado ainda"
+                    action={{ label: 'Ir para Treinos', href: '/dashboard/treinos' }}
+                    isInline
+                  >
+                    Crie um treino para receber este exercício.
+                  </EmptyState>
+                )
+              }
+            </AsyncContent>
             {workouts?.map((workout) => (
               <button
                 key={workout.id}
@@ -128,11 +126,20 @@ export function AddToWorkoutModal({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-extrabold">{workout.name}</span>
                   <span className="block truncate text-xs font-bold text-muted2">
-                    {workout.program ? `${PROGRAM_TYPE_RULES[workout.program.type].icon} ${workout.program.name}` : 'Avulso'}
+                    {workout.program ? (
+                      <>
+                        <ProgramTypeIcon programType={workout.program.type} />
+                        {workout.program.name}
+                      </>
+                    ) : (
+                      'Avulso'
+                    )}
                     {workout._count ? ` · ${workout._count.exercises} exercícios` : ''}
                   </span>
                 </span>
-                {selectedWorkoutId === workout.id && <span className="font-extrabold text-brand-ink">✓</span>}
+                {selectedWorkoutId === workout.id && (
+                  <NavIcon name="check" className="h-5 w-5 shrink-0 text-brand-ink" strokeWidth={3} />
+                )}
               </button>
             ))}
           </div>
@@ -153,7 +160,7 @@ export function AddToWorkoutModal({
             <button
               type="button"
               onClick={() => setExerciseMode((currentMode) => (currentMode === 'TIME' ? 'REPS' : 'TIME'))}
-              className="text-[11px] font-bold text-muted2 underline"
+              className="text-xs font-bold text-muted2 underline"
             >
               {exerciseMode === 'TIME' ? 'medir por séries e repetições' : 'medir por tempo'}
             </button>
@@ -188,7 +195,7 @@ function PrescriptionField({
   isText?: boolean;
 }) {
   return (
-    <label className="block text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+    <label className="block text-xs font-extrabold text-muted2">
       {label}
       <input
         value={value}

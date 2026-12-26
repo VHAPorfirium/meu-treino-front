@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import type { CreateProgramPayload, ProgramType, TrainingProgram } from '@/lib/types';
 import { programsApi, usersApi, workoutsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
@@ -16,108 +16,122 @@ import { ProgramDetailPanel } from '@/components/dashboard/program-detail-panel'
 import type { SelectableChipOption } from '@/components/dashboard/selectable-chip-list';
 import { ProgramTypeBadge } from '@/components/programs/program-type-badge';
 import { formatWorkoutDisplayName } from '@/lib/trainee/weekly-goal';
+import { useAsyncData } from '@/lib/hooks/use-async-data';
+import { useQueryState } from '@/lib/navigation/use-query-state';
+import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/screen-states';
+import { NavIcon } from '@/components/ui/nav-icons';
+import { AppLoading } from '@/components/layout/app-loading';
 
 function describeErrorMessage(error: unknown, fallbackMessage: string) {
   return error instanceof ApiError ? error.message : fallbackMessage;
 }
 
+async function loadWorkoutOptions(): Promise<SelectableChipOption[]> {
+  const workouts = await workoutsApi.list();
+  return workouts.map((workout) => {
+    const exerciseCount = workout._count?.exercises ?? 0;
+    const cleanName = formatWorkoutDisplayName(workout.name);
+    return {
+      id: workout.id,
+      label: exerciseCount === 0 ? `${cleanName} · sem exercícios` : cleanName,
+      exerciseCount,
+      hint:
+        exerciseCount === 0
+          ? 'Adicione pelo menos um exercício antes de aplicar este treino a alunos.'
+          : workout.program
+            ? `Atualmente no programa ${workout.program.name}`
+            : undefined,
+    };
+  });
+}
+
+async function loadTraineeOptions(): Promise<SelectableChipOption[]> {
+  const trainees = await usersApi.list({ role: 'TRAINEE' });
+  return trainees.map(({ id, name }) => ({ id, label: name }));
+}
+
 /** Gestão de programas: treino contínuo, mesociclo ou desafio com prazo. */
 export default function ProgramasPage() {
-  const [programs, setPrograms] = useState<TrainingProgram[] | null>(null);
+  return (
+    <Suspense fallback={<AppLoading />}>
+      <ProgramasContent />
+    </Suspense>
+  );
+}
+
+function ProgramasContent() {
+  const loadedPrograms = useAsyncData(programsApi.list);
+  const { data: programs, reload: refreshPrograms } = loadedPrograms;
+  const { getQuery, setQuery } = useQueryState();
+  const expandedProgramId = getQuery('programa');
   const [expandedProgram, setExpandedProgram] = useState<TrainingProgram | null>(null);
   const [isCreatingProgram, setIsCreatingProgram] = useState(false);
-  const [workoutOptions, setWorkoutOptions] = useState<SelectableChipOption[] | null>(null);
-  const [traineeOptions, setTraineeOptions] = useState<SelectableChipOption[] | null>(null);
+  const workoutOptions = useAsyncData(loadWorkoutOptions);
+  const traineeOptions = useAsyncData(loadTraineeOptions);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<ProgramType | 'ALL'>('ALL');
 
-  const refreshPrograms = useCallback(async () => {
-    setPrograms(await programsApi.list());
-  }, []);
-
-  const refreshWorkoutOptions = useCallback(async () => {
-    const workouts = await workoutsApi.list();
-    setWorkoutOptions(
-      workouts.map((workout) => {
-        const exerciseCount = workout._count?.exercises ?? 0;
-        const cleanName = formatWorkoutDisplayName(workout.name);
-        return {
-          id: workout.id,
-          label: exerciseCount === 0 ? `${cleanName} · sem exercícios` : cleanName,
-          exerciseCount,
-          hint:
-            exerciseCount === 0
-              ? 'Adicione pelo menos um exercício antes de aplicar este treino a alunos.'
-              : workout.program
-                ? `Atualmente no programa ${workout.program.name}`
-                : undefined,
-        };
-      }),
-    );
-  }, []);
-
   useEffect(() => {
-    refreshPrograms().catch((error) =>
-      setErrorMessage(describeErrorMessage(error, 'Não foi possível carregar os programas')),
-    );
-    refreshWorkoutOptions().catch(() => setWorkoutOptions([]));
-    usersApi
-      .list({ role: 'TRAINEE' })
-      .then((trainees) => setTraineeOptions(trainees.map(({ id, name }) => ({ id, label: name }))))
-      .catch(() => setTraineeOptions([]));
-  }, [refreshPrograms, refreshWorkoutOptions]);
-
-  async function openProgramDetail(programId: string) {
-    setExpandedProgram(await programsApi.get(programId));
-  }
+    setExpandedProgram(null);
+    if (!expandedProgramId) return;
+    let isStale = false;
+    programsApi
+      .get(expandedProgramId)
+      .then((loadedProgram) => !isStale && setExpandedProgram(loadedProgram))
+      .catch(
+        (error) =>
+          !isStale &&
+          setErrorMessage(describeErrorMessage(error, 'Não foi possível abrir o programa')),
+      );
+    return () => {
+      isStale = true;
+    };
+  }, [expandedProgramId]);
 
   async function reloadAfterChange(programId: string) {
-    await Promise.all([refreshPrograms(), refreshWorkoutOptions(), openProgramDetail(programId)]);
+    const [updatedProgram] = await Promise.all([
+      programsApi.get(programId),
+      refreshPrograms(),
+      workoutOptions.reload(),
+    ]);
+    setExpandedProgram(updatedProgram);
   }
 
   async function createProgram(payload: CreateProgramPayload) {
     try {
       const createdProgram = await programsApi.create(payload);
       setIsCreatingProgram(false);
-      await reloadAfterChange(createdProgram.id);
+      await Promise.all([refreshPrograms(), workoutOptions.reload()]);
+      setQuery({ programa: createdProgram.id });
     } catch (error) {
       setErrorMessage(describeErrorMessage(error, 'Não foi possível criar o programa'));
     }
   }
 
   function toggleProgram(programId: string) {
-    if (expandedProgram?.id === programId) {
-      setExpandedProgram(null);
-      return;
-    }
-    openProgramDetail(programId).catch((error) =>
-      setErrorMessage(describeErrorMessage(error, 'Não foi possível abrir o programa')),
-    );
+    setQuery({ programa: expandedProgramId === programId ? null : programId });
   }
 
   return (
     <>
       <PageHead
         eyebrow="Programação"
-        title="Programas & Desafios"
+        title="Programas e desafios"
         actions={
           <button
             onClick={() => setIsCreatingProgram((isOpen) => !isOpen)}
             className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand"
           >
-            + Novo programa
+            Novo programa
           </button>
         }
       />
 
       <div className="mx-auto max-w-6xl space-y-3.5 p-4 sm:p-6 md:p-8">
         {errorMessage && (
-          <div className="rounded-2xl border border-line bg-card p-3 text-sm font-semibold text-brand-ink">
-            {errorMessage}{' '}
-            <button onClick={() => setErrorMessage(null)} className="ml-2 underline">
-              fechar
-            </button>
-          </div>
+          <Notice tone="error" onDismiss={() => setErrorMessage(null)}>
+            {errorMessage}
+          </Notice>
         )}
 
         {isCreatingProgram && (
@@ -129,9 +143,13 @@ export default function ProgramasPage() {
           />
         )}
 
-        {programs === null && !errorMessage && (
-          <p className="py-10 text-center text-muted2">Carregando…</p>
+        {programs === null && loadedPrograms.hasFailed && (
+          <ErrorState
+            title="Não deu para carregar os programas"
+            onRetry={() => void refreshPrograms()}
+          />
         )}
+        {programs === null && !loadedPrograms.hasFailed && <LoadingState rowCount={4} />}
 
         {programs && programs.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -147,13 +165,13 @@ export default function ProgramasPage() {
                   type="button"
                   onClick={() => setTypeFilter(filterValue)}
                   className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
-                    typeFilter === filterValue ? 'bg-brand text-white shadow-brand' : 'bg-chip text-muted'
+                    typeFilter === filterValue
+                      ? 'bg-brand text-white shadow-brand'
+                      : 'bg-chip text-muted'
                   }`}
                 >
-                  {filterValue === 'ALL'
-                    ? 'Todos'
-                    : `${PROGRAM_TYPE_RULES[filterValue].icon} ${PROGRAM_TYPE_RULES[filterValue].label}`}{' '}
-                  · {filterCount}
+                  {filterValue === 'ALL' ? 'Todos' : PROGRAM_TYPE_RULES[filterValue].label} (
+                  {filterCount})
                 </button>
               );
             })}
@@ -164,7 +182,7 @@ export default function ProgramasPage() {
           {programs
             ?.filter((program) => typeFilter === 'ALL' || program.type === typeFilter)
             .map((program) => {
-              const isExpanded = expandedProgram?.id === program.id;
+              const isExpanded = expandedProgramId === program.id;
               const currentParticipations = program.assignments.filter(
                 (assignment) => assignment.status !== 'ARCHIVED',
               );
@@ -176,22 +194,30 @@ export default function ProgramasPage() {
                     isExpanded ? 'md:col-span-2 xl:col-span-3' : ''
                   } ${program.type === 'CHALLENGE' ? 'border-gold/60' : 'border-line'}`}
                 >
-                  <button className="block w-full text-left" onClick={() => toggleProgram(program.id)}>
+                  <button
+                    className="block w-full text-left"
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleProgram(program.id)}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <ProgramTypeBadge programType={program.type} />
                         {program.clonedFromId && (
-                          <span className="rounded-full bg-chip px-2 py-0.5 text-[10px] font-extrabold text-muted">
+                          <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-extrabold text-muted">
                             Portado
                           </span>
                         )}
                       </div>
-                      <span className="text-muted2">{isExpanded ? '▲' : '▼'}</span>
+                      <NavIcon
+                        name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                        className="h-5 w-5 shrink-0 text-muted"
+                      />
                     </div>
                     <p className="mt-2.5 truncate text-base font-extrabold">{program.name}</p>
                     <p className="text-[13px] font-semibold text-muted2">
                       {formatProgramDuration(program)} · {program.workouts.length} treino
-                      {program.workouts.length === 1 ? '' : 's'} · {currentParticipations.length} participante
+                      {program.workouts.length === 1 ? '' : 's'} · {currentParticipations.length}{' '}
+                      participante
                       {currentParticipations.length === 1 ? '' : 's'}
                     </p>
                     {currentParticipations.length > 0 && <div className="my-2.5 h-px bg-line" />}
@@ -204,15 +230,19 @@ export default function ProgramasPage() {
                               {assignment.user.name.split(' ')[0]}
                             </span>
                             {assignment.status === 'COMPLETED' ? (
-                              <span className="text-xs font-extrabold text-gold">🏆 concluído</span>
+                              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-gold">
+                                <NavIcon name="achievements" className="h-3.5 w-3.5" />
+                                Concluído
+                              </span>
                             ) : assignment.progress ? (
                               <>
                                 <span className="text-xs font-bold text-muted2">
-                                  {assignment.progress.currentDayNumber}/{assignment.progress.totalDays}
+                                  {assignment.progress.currentDayNumber}/
+                                  {assignment.progress.totalDays}
                                 </span>
                                 <span className="h-1.5 w-16 overflow-hidden rounded-full bg-chip">
                                   <span
-                                    className="block h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-600"
+                                    className="block h-full rounded-full bg-gold"
                                     style={{ width: `${assignment.progress.progressPercentage}%` }}
                                   />
                                 </span>
@@ -232,6 +262,11 @@ export default function ProgramasPage() {
                     )}
                   </button>
 
+                  {isExpanded && !expandedProgram && !errorMessage && (
+                    <div className="mt-4">
+                      <LoadingState isInline />
+                    </div>
+                  )}
                   {isExpanded && expandedProgram && (
                     <ProgramDetailPanel
                       program={expandedProgram}
@@ -239,18 +274,9 @@ export default function ProgramasPage() {
                       traineeOptions={traineeOptions}
                       onChanged={() => reloadAfterChange(program.id)}
                       onDeleted={async () => {
-                        setExpandedProgram(null);
-                        const [updatedPrograms] = await Promise.all([
-                          programsApi.list(),
-                          refreshWorkoutOptions(),
-                        ]);
-                        setPrograms(updatedPrograms);
-                        if (
-                          typeFilter !== 'ALL' &&
-                          !updatedPrograms.some((item) => item.type === typeFilter)
-                        ) {
-                          setTypeFilter('ALL');
-                        }
+                        setQuery({ programa: null });
+                        setTypeFilter('ALL');
+                        await Promise.all([refreshPrograms(), workoutOptions.reload()]);
                       }}
                     />
                   )}
@@ -262,13 +288,13 @@ export default function ProgramasPage() {
         <RecentlyCompletedPrograms programs={programs ?? []} />
 
         {programs?.length === 0 && !isCreatingProgram && (
-          <div className="py-10 text-center text-muted2">
-            <p className="text-4xl">🎯</p>
-            <p className="mt-2 font-semibold">Nenhum programa criado ainda.</p>
-            <p className="mt-1 text-sm">
-              Crie um treino contínuo, um mesociclo ou um desafio de 30 dias.
-            </p>
-          </div>
+          <EmptyState
+            icon="programs"
+            title="Nenhum programa criado ainda"
+            action={{ label: 'Novo programa', onClick: () => setIsCreatingProgram(true) }}
+          >
+            Crie um treino contínuo, um mesociclo ou um desafio de 30 dias.
+          </EmptyState>
         )}
       </div>
     </>
@@ -289,7 +315,8 @@ function RecentlyCompletedPrograms({ programs }: { programs: TrainingProgram[] }
     )
     .sort(
       (first, second) =>
-        new Date(second.assignment.endDate ?? 0).getTime() - new Date(first.assignment.endDate ?? 0).getTime(),
+        new Date(second.assignment.endDate ?? 0).getTime() -
+        new Date(first.assignment.endDate ?? 0).getTime(),
     )
     .slice(0, 5);
 
@@ -297,7 +324,7 @@ function RecentlyCompletedPrograms({ programs }: { programs: TrainingProgram[] }
 
   return (
     <div className="rounded-2xl border border-line bg-card p-4">
-      <p className="mb-2 text-base font-extrabold">🏆 Concluídos recentemente</p>
+      <p className="mb-2 text-base font-extrabold">Concluídos recentemente</p>
       <div className="divide-y divide-line">
         {completedParticipations.map(({ program, assignment }) => {
           const programReport = assignment.reportData!;

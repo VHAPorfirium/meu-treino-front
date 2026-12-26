@@ -1,20 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import type {
-  AttentionItem,
-  ProgressSummary,
-  TrainingProgram,
-  UserSummary,
-} from '@/lib/types';
+import type { AttentionItem, TrainingProgram } from '@/lib/types';
 import { programsApi, usersApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { useAuth } from '@/lib/auth/auth-context';
 import { greetingForHour } from '@/lib/trainee/workout-history';
-import {
-  findCurrentWeekSessionsCount,
-  formatWeeklyGoal,
-} from '@/lib/trainee/weekly-goal';
+import { findCurrentWeekSessionsCount, formatWeeklyGoal } from '@/lib/trainee/weekly-goal';
 import { computePortfolioDashboardMetrics } from '@/lib/dashboard/portfolio-metrics';
 import { AttentionPanel } from '@/components/dashboard/attention-panel';
 import { ProgramsInProgressPanel } from '@/components/dashboard/programs-in-progress-panel';
@@ -23,6 +15,11 @@ import { FiltroAluno, useNomeAluno } from '@/components/dashboard/filtro-aluno';
 import { TraineeAvatar } from '@/components/dashboard/trainee-avatar';
 import { BarChart } from '@/components/dashboard/charts';
 import { NavIcon } from '@/components/ui/nav-icons';
+import { type AsyncResource, useAsyncData } from '@/lib/hooks/use-async-data';
+import { useQueryState } from '@/lib/navigation/use-query-state';
+import { AsyncContent } from '@/components/ui/async-content';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/screen-states';
+import { AppLoading } from '@/components/layout/app-loading';
 
 function shortWeekLabel(isoDate: string) {
   const [year, month, day] = isoDate.slice(0, 10).split('-').map(Number);
@@ -30,19 +27,32 @@ function shortWeekLabel(isoDate: string) {
   return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`;
 }
 
+const listTrainees = () => usersApi.list({ role: 'TRAINEE' });
+
 export default function DashboardHome() {
-  const [data, setData] = useState<ProgressSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  return (
+    <Suspense fallback={<AppLoading />}>
+      <DashboardContent />
+    </Suspense>
+  );
+}
+
+function DashboardContent() {
   const [exercise, setExercise] = useState('');
 
   // '' = visão da carteira de alunos; id preenchido = acompanhamento individual de um aluno
-  const [alunoId, setAlunoId] = useState('');
+  const { getQuery, setQuery } = useQueryState();
+  const alunoId = getQuery('aluno');
+  const setAlunoId = (nextAlunoId: string) => setQuery({ aluno: nextAlunoId || null });
   const nomeAluno = useNomeAluno(alunoId);
   const { user, linkedProfiles, switchProfile } = useAuth();
-  const [attentionItems, setAttentionItems] = useState<AttentionItem[] | null>(null);
-  const [attentionError, setAttentionError] = useState<string | null>(null);
-  const [programs, setPrograms] = useState<TrainingProgram[] | null>(null);
-  const [trainees, setTrainees] = useState<UserSummary[] | null>(null);
+  const loadProgress = useCallback(() => workoutLogsApi.progress(alunoId || undefined), [alunoId]);
+  const progress = useAsyncData(loadProgress);
+  const { data } = progress;
+  const attention = useAsyncData(workoutLogsApi.attention);
+  const programs = useAsyncData(programsApi.list);
+  const { data: trainees } = useAsyncData(listTrainees);
+  const attentionItems = attention.data;
   const [switchingToTrainee, setSwitchingToTrainee] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
 
@@ -50,51 +60,35 @@ export default function DashboardHome() {
   const hasTrainees = trainees === null ? true : trainees.length > 0;
   const isIndividualView = Boolean(alunoId);
 
-  useEffect(() => {
-    workoutLogsApi
-      .attention()
-      .then((items) => {
-        setAttentionError(null);
-        setAttentionItems(items);
-      })
-      .catch(() => {
-        setAttentionError('Não foi possível carregar os alertas de atenção.');
-      });
-    programsApi.list().then(setPrograms).catch(() => setPrograms([]));
-    usersApi
-      .list({ role: 'TRAINEE' })
-      .then(setTrainees)
-      .catch(() => setTrainees([]));
-  }, []);
+  const pendingAttentionHint = attention.hasFailed ? 'não carregou' : 'verificando alunos';
+
+  // quando a conexão cai, os três falham juntos: um toque recarrega tudo
+  function reloadAll() {
+    void progress.reload();
+    void attention.reload();
+    void programs.reload();
+  }
 
   // com um aluno filtrado, os blocos mostram apenas o aluno selecionado
-  const visibleAttentionItems = alunoId
-    ? (attentionItems ?? []).filter((attentionItem) => attentionItem.userId === alunoId)
-    : attentionItems;
-  const visiblePrograms = alunoId
-    ? (programs ?? []).map((program) => ({
+  const visibleAttention: AsyncResource<AttentionItem[]> = {
+    ...attention,
+    data: attentionItems?.filter((item) => !alunoId || item.userId === alunoId) ?? null,
+  };
+  const visiblePrograms: AsyncResource<TrainingProgram[]> = {
+    ...programs,
+    data:
+      programs.data?.map((program) => ({
         ...program,
-        assignments: program.assignments.filter((assignment) => assignment.userId === alunoId),
-      }))
-    : programs;
+        assignments: program.assignments.filter(
+          (assignment) => !alunoId || assignment.userId === alunoId,
+        ),
+      })) ?? null,
+  };
 
+  // o catálogo de exercícios muda por aluno — reancora a seleção do gráfico
   useEffect(() => {
-    let cancelado = false;
-    setData(null);
-    setError(null);
-    workoutLogsApi
-      .progress(alunoId || undefined)
-      .then((d) => {
-        if (cancelado) return;
-        setData(d);
-        // o catálogo de exercícios muda por aluno — reancora a seleção do gráfico
-        setExercise(d.loadProgression?.[0]?.exercise ?? '');
-      })
-      .catch(() => !cancelado && setError('Não foi possível carregar o resumo.'));
-    return () => {
-      cancelado = true;
-    };
-  }, [alunoId]);
+    setExercise(data?.loadProgression?.[0]?.exercise ?? '');
+  }, [data]);
 
   const portfolio = useMemo(
     () =>
@@ -160,9 +154,7 @@ export default function DashboardHome() {
     portfolio.atRiskTrainees === 0
       ? 'nenhum alerta aberto'
       : [
-          portfolio.missingTraineesCount > 0
-            ? `${portfolio.missingTraineesCount} sem treinar`
-            : '',
+          portfolio.missingTraineesCount > 0 ? `${portfolio.missingTraineesCount} sem treinar` : '',
           portfolio.skippingTraineesCount > 0
             ? `${portfolio.skippingTraineesCount} pulando exercício`
             : '',
@@ -217,7 +209,7 @@ export default function DashboardHome() {
               href="/dashboard/treinos"
               className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand"
             >
-              + Novo treino
+              Novo treino
             </Link>
           </>
         }
@@ -238,13 +230,15 @@ export default function DashboardHome() {
               onClick={() => setAlunoId('')}
               className="font-extrabold text-brand-ink hover:underline"
             >
-              ← Voltar para visão da carteira
+              Ver todos os alunos
             </button>
           </div>
         )}
 
-        {error && <p className="text-brand-ink">{error}</p>}
-        {!data && !error && <p className="text-muted2">Carregando…</p>}
+        {!data && progress.hasFailed && (
+          <ErrorState title="Não deu para carregar o resumo" onRetry={reloadAll} />
+        )}
+        {!data && !progress.hasFailed && <LoadingState rowCount={5} />}
 
         {/* ── VISÃO DA CARTEIRA DE ALUNOS (PADRÃO DO PERSONAL) ── */}
         {data && !isIndividualView && (
@@ -271,7 +265,7 @@ export default function DashboardHome() {
                       : 'done'
                     : undefined
                 }
-                hint={attentionItems === null ? 'analisando alertas' : atRiskHint}
+                hint={attentionItems === null ? pendingAttentionHint : atRiskHint}
               />
               <StatCard
                 label="Treinos na semana"
@@ -290,10 +284,12 @@ export default function DashboardHome() {
                 }
                 hint={
                   attentionItems === null
-                    ? 'verificando frequência'
+                    ? pendingAttentionHint
                     : portfolio.missingTraineesCount > 0
                       ? '4+ dias sem treinar ou sem início'
-                      : 'todos treinaram nos últimos 4 dias'
+                      : hasTrainees
+                        ? 'todos treinaram nos últimos 4 dias'
+                        : 'nenhum aluno ainda'
                 }
               />
             </div>
@@ -304,61 +300,63 @@ export default function DashboardHome() {
                 <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
-                        Ação prioritária
-                      </p>
-                      <h2 className="text-base font-extrabold text-ink">
-                        Quem sumiu
-                      </h2>
+                      <p className="text-xs font-extrabold text-muted2">Ação prioritária</p>
+                      <h2 className="text-base font-extrabold text-ink">Quem sumiu</h2>
                     </div>
                     <Link
                       href="/dashboard/alunos"
                       className="text-xs font-extrabold text-brand-ink hover:underline"
                     >
-                      Abrir carteira →
+                      Ver alunos
                     </Link>
                   </div>
 
-                  {attentionError && (
-                    <p className="text-sm font-semibold text-brand-ink">{attentionError}</p>
-                  )}
-                  {!attentionError && attentionItems === null && (
-                    <p className="text-sm text-muted2">Carregando…</p>
-                  )}
-                  {!attentionError && attentionItems !== null && portfolio.missingTrainees.length === 0 && (
-                    <p className="text-sm text-muted2">
-                      {hasTrainees
-                        ? 'Nenhum aluno sumido: todos os seus alunos ativos concluíram treino nos últimos 4 dias.'
-                        : 'Nenhum aluno vinculado ainda. Cadastre ou convide alunos na aba Alunos.'}
-                    </p>
-                  )}
-
-                  {portfolio.missingTrainees.length > 0 && (
-                    <div className="divide-y divide-line">
-                      {portfolio.missingTrainees.map((item) => (
-                        <div
-                          key={`${item.userId}-inactive`}
-                          className="flex items-center gap-3 py-2.5"
-                        >
-                          <TraineeAvatar name={item.userName} />
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-extrabold text-ink">
-                              {item.userName}
-                            </p>
-                            <p className="truncate text-xs font-bold text-skip">
-                              {item.description}
-                            </p>
-                          </div>
-                          <Link
-                            href={`/dashboard/alunos?aluno=${item.userId}`}
-                            className="shrink-0 rounded-full bg-brand/10 px-3 py-1 text-xs font-extrabold text-brand-ink transition hover:bg-brand/15"
+                  <AsyncContent
+                    resource={attention}
+                    errorTitle="Não deu para carregar os alertas"
+                    isInline
+                  >
+                    {() =>
+                      portfolio.missingTrainees.length === 0 ? (
+                        hasTrainees ? (
+                          <EmptyState title="Ninguém sumiu" isInline>
+                            Todos os seus alunos ativos concluíram treino nos últimos 4 dias.
+                          </EmptyState>
+                        ) : (
+                          <EmptyState
+                            title="Você ainda não tem alunos"
+                            action={{ label: 'Cadastrar ou convidar', href: '/dashboard/alunos' }}
+                            isInline
                           >
-                            Enviar recado
-                          </Link>
+                            Quando tiver, quem parar de treinar aparece aqui.
+                          </EmptyState>
+                        )
+                      ) : (
+                        <div className="divide-y divide-line">
+                          {portfolio.missingTrainees.map((item) => (
+                            <div
+                              key={`${item.userId}-inactive`}
+                              className="flex items-center gap-3 py-2.5"
+                            >
+                              <TraineeAvatar name={item.userName} />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-extrabold text-ink">
+                                  {item.userName}
+                                </p>
+                                <p className="text-xs font-bold text-skip">{item.description}</p>
+                              </div>
+                              <Link
+                                href={`/dashboard/alunos?aluno=${item.userId}&aba=notes`}
+                                className="shrink-0 rounded-full bg-brand/10 px-3 py-1 text-xs font-extrabold text-brand-ink transition hover:bg-brand/15"
+                              >
+                                Enviar recado
+                              </Link>
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
-                  )}
+                      )
+                    }
+                  </AsyncContent>
                 </section>
 
                 {/* Alertas de exercícios pulados com frequência */}
@@ -366,9 +364,7 @@ export default function DashboardHome() {
                   <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
-                          Ajuste de ficha
-                        </p>
+                        <p className="text-xs font-extrabold text-muted2">Ajuste de ficha</p>
                         <h2 className="text-base font-extrabold text-ink">
                           Alunos pulando o mesmo exercício
                         </h2>
@@ -403,18 +399,16 @@ export default function DashboardHome() {
 
                 {/* Observações recentes dos alunos */}
                 <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
-                  <h2 className="mb-4 text-base font-extrabold">
-                    Observações recentes dos alunos
-                  </h2>
+                  <h2 className="mb-4 text-base font-extrabold">Observações recentes dos alunos</h2>
                   {recentNotes.length === 0 ? (
-                    <p className="text-sm text-muted2">Nenhuma observação registrada ainda.</p>
+                    <EmptyState title="Nenhuma observação ainda" isInline>
+                      O que os alunos escreverem durante o treino aparece aqui.
+                    </EmptyState>
                   ) : (
                     <div className="space-y-3">
                       {recentNotes.map((n, i) => (
                         <div key={i} className="border-l-[3px] border-skip pl-3">
-                          <p className="text-sm font-semibold leading-snug text-ink2">
-                            “{n.text}”
-                          </p>
+                          <p className="text-sm font-semibold leading-snug text-ink2">“{n.text}”</p>
                           <p className="mt-1 text-xs text-muted2">
                             {n.exercise} ·{' '}
                             {new Date(n.date).toLocaleDateString('pt-BR', {
@@ -434,9 +428,7 @@ export default function DashboardHome() {
                 <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
-                        Engajamento da carteira
-                      </p>
+                      <p className="text-xs font-extrabold text-muted2">Engajamento da carteira</p>
                       <h2 className="text-base font-extrabold text-ink">
                         Treinos concluídos por semana
                       </h2>
@@ -455,7 +447,9 @@ export default function DashboardHome() {
                     Exercícios mais pulados e trocados
                   </h2>
                   {ranking.length === 0 ? (
-                    <p className="text-sm text-muted2">Nada registrado ainda.</p>
+                    <EmptyState title="Nada pulado ou trocado" isInline>
+                      Exercícios que os alunos evitam aparecem aqui.
+                    </EmptyState>
                   ) : (
                     <div className="space-y-3.5">
                       {(() => {
@@ -491,9 +485,7 @@ export default function DashboardHome() {
             {personalTraineeProfile && (
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-paper px-4 py-3.5 sm:px-5">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">
-                    Seu treino pessoal
-                  </p>
+                  <p className="text-xs font-extrabold text-muted2">Seu treino pessoal</p>
                   <p className="mt-0.5 text-sm font-bold text-ink">
                     Suas próprias métricas de treino ficam separadas na área de aluno (@
                     {personalTraineeProfile.username}).
@@ -509,9 +501,7 @@ export default function DashboardHome() {
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-inverse px-4 py-2 text-xs font-extrabold text-on-inverse transition active:scale-95 disabled:opacity-50"
                 >
                   <NavIcon name="switch" className="h-3.5 w-3.5" />
-                  <span>
-                    {switchingToTrainee ? 'Abrindo…' : 'Abrir meu treino (Modo Aluno)'}
-                  </span>
+                  <span>{switchingToTrainee ? 'Abrindo…' : 'Abrir meu treino (Modo Aluno)'}</span>
                 </button>
               </section>
             )}
@@ -561,9 +551,7 @@ export default function DashboardHome() {
               <div className="min-w-0 space-y-5">
                 <div className="rounded-2xl border border-line bg-card p-4 sm:p-5">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-base font-extrabold">
-                      Frequência · últimos 30 dias
-                    </h2>
+                    <h2 className="text-base font-extrabold">Frequência · últimos 30 dias</h2>
                     <span className="text-xs font-bold text-muted2">
                       {data.frequency?.last30days ?? 0} sessões · Meta semanal:{' '}
                       {formatWeeklyGoal(currentWeekSessions, weeklyTarget)}
@@ -576,12 +564,10 @@ export default function DashboardHome() {
                 <div className="rounded-2xl border border-line bg-card p-4 sm:p-5">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="text-base font-extrabold">
-                        Progressão de carga
-                      </h2>
+                      <h2 className="text-base font-extrabold">Progressão de carga</h2>
                       <p className="text-xs text-muted2">kg por sessão</p>
                     </div>
-                    <div className="no-scrollbar flex max-w-full gap-2 overflow-x-auto">
+                    <div className="flex flex-wrap gap-2">
                       {loadProgression.slice(0, 4).map((l) => (
                         <button
                           key={l.exercise}
@@ -602,19 +588,15 @@ export default function DashboardHome() {
               </div>
 
               <div className="min-w-0 space-y-5">
-                <AttentionPanel
-                  attentionItems={visibleAttentionItems}
-                  hasTrainees={hasTrainees}
-                  errorMessage={attentionError}
-                />
+                <AttentionPanel attentionItems={visibleAttention} />
                 <ProgramsInProgressPanel programs={visiblePrograms} />
 
                 <div className="rounded-2xl border border-line bg-card p-4 sm:p-5">
-                  <h2 className="mb-4 text-base font-extrabold">
-                    Mais pulados e trocados
-                  </h2>
+                  <h2 className="mb-4 text-base font-extrabold">Mais pulados e trocados</h2>
                   {ranking.length === 0 ? (
-                    <p className="text-sm text-muted2">Nada registrado ainda.</p>
+                    <EmptyState title="Nada pulado ou trocado" isInline>
+                      Exercícios que os alunos evitam aparecem aqui.
+                    </EmptyState>
                   ) : (
                     <div className="space-y-3.5">
                       {(() => {
@@ -645,18 +627,16 @@ export default function DashboardHome() {
                 </div>
 
                 <div className="rounded-2xl border border-line bg-card p-4 sm:p-5">
-                  <h2 className="mb-4 text-base font-extrabold">
-                    Observações recentes
-                  </h2>
+                  <h2 className="mb-4 text-base font-extrabold">Observações recentes</h2>
                   {recentNotes.length === 0 ? (
-                    <p className="text-sm text-muted2">Nenhuma observação ainda.</p>
+                    <EmptyState title="Nenhuma observação ainda" isInline>
+                      O que o aluno escrever durante o treino aparece aqui.
+                    </EmptyState>
                   ) : (
                     <div className="space-y-3">
                       {recentNotes.map((n, i) => (
                         <div key={i} className="border-l-[3px] border-skip pl-3">
-                          <p className="text-sm font-semibold leading-snug text-ink2">
-                            “{n.text}”
-                          </p>
+                          <p className="text-sm font-semibold leading-snug text-ink2">“{n.text}”</p>
                           <p className="mt-1 text-xs text-muted2">
                             {n.exercise} ·{' '}
                             {new Date(n.date).toLocaleDateString('pt-BR', {
@@ -705,9 +685,7 @@ function StatCard({
           : 'text-ink';
   return (
     <div className="min-w-0 rounded-2xl border border-line bg-card p-4 sm:p-5">
-      <p className="truncate text-[11px] font-extrabold uppercase tracking-wide text-muted2 sm:text-xs">
-        {label}
-      </p>
+      <p className="truncate text-xs font-extrabold text-muted2 sm:text-xs">{label}</p>
       <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span
           className={`font-display text-[28px] font-extrabold leading-none sm:text-[34px] ${valueToneClass}`}
@@ -716,9 +694,7 @@ function StatCard({
         </span>
         {unit && <span className="text-sm font-bold text-muted2">{unit}</span>}
         {delta !== undefined && delta !== 0 && (
-          <span
-            className={`text-[13px] font-extrabold ${delta > 0 ? 'text-done' : 'text-skip'}`}
-          >
+          <span className={`text-[13px] font-extrabold ${delta > 0 ? 'text-done' : 'text-skip'}`}>
             {delta > 0 ? '+' : ''}
             {delta}
             {deltaSuffix}
@@ -731,25 +707,17 @@ function StatCard({
 }
 
 function Heatmap({ cells }: { cells: { date: string; level: number }[] }) {
-  const color = (lvl: number) =>
-    lvl >= 3 ? 'bg-done' : lvl === 2 ? 'bg-skip' : 'bg-chip';
+  const color = (lvl: number) => (lvl >= 3 ? 'bg-done' : lvl === 2 ? 'bg-skip' : 'bg-chip');
   if (cells.length === 0)
     return (
-      <p className="py-6 text-center text-sm text-muted2">
-        Sem sessões nos últimos 30 dias.
-      </p>
+      <EmptyState title="Nenhum treino nos últimos 30 dias" isInline>
+        Cada dia treinado pinta um quadrado aqui.
+      </EmptyState>
     );
   return (
-    <div
-      className="grid gap-1.5"
-      style={{ gridTemplateColumns: 'repeat(15, minmax(0, 1fr))' }}
-    >
+    <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(15, minmax(0, 1fr))' }}>
       {cells.map((c) => (
-        <div
-          key={c.date}
-          title={c.date}
-          className={`h-6 rounded-md ${color(c.level)}`}
-        />
+        <div key={c.date} title={c.date} className={`h-6 rounded-md ${color(c.level)}`} />
       ))}
     </div>
   );
@@ -757,7 +725,7 @@ function Heatmap({ cells }: { cells: { date: string; level: number }[] }) {
 
 function Legend() {
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-semibold text-muted2">
+    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-muted2">
       <span className="flex items-center gap-1.5">
         <span className="h-3 w-3 rounded bg-done" /> treino completo
       </span>
@@ -774,9 +742,9 @@ function Legend() {
 function LoadBars({ points }: { points: { label: string; kg: number }[] }) {
   if (points.length === 0)
     return (
-      <p className="py-10 text-center text-sm text-muted2">
-        Sem carga registrada ainda.
-      </p>
+      <EmptyState title="Nenhuma carga registrada ainda" isInline>
+        O gráfico aparece quando o aluno anotar o peso nas séries.
+      </EmptyState>
     );
   const max = Math.max(...points.map((p) => p.kg), 1);
   return (
@@ -785,10 +753,7 @@ function LoadBars({ points }: { points: { label: string; kg: number }[] }) {
         const last = i === points.length - 1;
         const pct = Math.max(0, Math.min(100, (p.kg / max) * 100));
         return (
-          <div
-            key={i}
-            className="flex h-full min-w-0 flex-1 flex-col items-center gap-1.5"
-          >
+          <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center gap-1.5">
             <span className="font-display text-xs font-extrabold">{p.kg}</span>
             <div className="flex w-full flex-1 items-end">
               <div
@@ -796,7 +761,7 @@ function LoadBars({ points }: { points: { label: string; kg: number }[] }) {
                 style={{ height: `${pct}%`, minHeight: 4 }}
               />
             </div>
-            <span className="text-[10px] font-bold text-muted2">{p.label}</span>
+            <span className="text-xs font-bold text-muted2">{p.label}</span>
           </div>
         );
       })}

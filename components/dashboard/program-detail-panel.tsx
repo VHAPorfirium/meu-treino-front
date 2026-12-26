@@ -6,15 +6,18 @@ import { programsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
 import {
+  retryWhenFailed,
   SelectableChipList,
   type SelectableChipOption,
   toggleIdInSet,
 } from './selectable-chip-list';
 import { canApplyProgramWorkouts } from '@/lib/workout/empty-workout-guard';
+import type { AsyncResource } from '@/lib/hooks/use-async-data';
+import { EmptyState } from '@/components/ui/screen-states';
 
 const STATUS_LABEL: Record<ProgramStatus, string> = {
   ACTIVE: 'Em andamento',
-  COMPLETED: 'Concluído 🏆',
+  COMPLETED: 'Concluído',
   ARCHIVED: 'Encerrado',
 };
 
@@ -31,17 +34,19 @@ function describeErrorMessage(error: unknown, fallbackMessage: string) {
 /** Painel expandido de um programa: participantes e progresso, treinos, excluir. */
 export function ProgramDetailPanel({
   program,
-  workoutOptions,
-  traineeOptions,
+  workoutOptions: loadedWorkoutOptions,
+  traineeOptions: loadedTraineeOptions,
   onChanged,
   onDeleted,
 }: {
   program: TrainingProgram;
-  workoutOptions: SelectableChipOption[] | null;
-  traineeOptions: SelectableChipOption[] | null;
+  workoutOptions: AsyncResource<SelectableChipOption[]>;
+  traineeOptions: AsyncResource<SelectableChipOption[]>;
   onChanged: () => Promise<void>;
   onDeleted: () => Promise<void>;
 }) {
+  const workoutOptions = loadedWorkoutOptions.data;
+  const traineeOptions = loadedTraineeOptions.data;
   const [isBusy, setIsBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [traineeIdsToAdd, setTraineeIdsToAdd] = useState<Set<string>>(new Set());
@@ -152,9 +157,11 @@ export function ProgramDetailPanel({
       {program.description && <p className="text-sm text-muted">{program.description}</p>}
 
       <section className="space-y-2">
-        <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted2">Participantes</p>
+        <p className="text-xs font-extrabold text-muted2">Participantes</p>
         {currentParticipants.length === 0 && (
-          <p className="text-sm text-muted2">Nenhum aluno neste programa.</p>
+          <EmptyState title="Nenhum aluno neste programa" isInline>
+            Escolha abaixo quem vai participar.
+          </EmptyState>
         )}
         {currentParticipants.map((assignment) => (
           <ParticipantRow
@@ -187,6 +194,7 @@ export function ProgramDetailPanel({
         <SelectableChipList
           title="Adicionar alunos"
           options={traineesAvailableToAdd}
+          onRetry={retryWhenFailed(loadedTraineeOptions)}
           selectedIds={traineeIdsToAdd}
           onToggle={(traineeId) => setTraineeIdsToAdd((current) => toggleIdInSet(current, traineeId))}
           emptyMessage={addTraineesEmptyMessage}
@@ -207,9 +215,10 @@ export function ProgramDetailPanel({
       <SelectableChipList
         title="Treinos do programa (salva ao tocar)"
         options={scopedWorkoutOptions}
+        onRetry={retryWhenFailed(loadedWorkoutOptions)}
         selectedIds={programWorkoutIds}
         onToggle={toggleProgramWorkout}
-        emptyMessage="Nenhum treino criado."
+        emptyMessage="Nenhum treino criado. Crie um na aba Treinos."
         disabled={isBusy}
       />
 
@@ -278,7 +287,7 @@ function ParticipantRow({
       <div className="flex flex-wrap items-center gap-2">
         <p className="min-w-0 flex-1 truncate text-sm font-extrabold">{assignment.user.name}</p>
         <span
-          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${STATUS_CLASS_NAME[assignment.status]}`}
+          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${STATUS_CLASS_NAME[assignment.status]}`}
         >
           {STATUS_LABEL[assignment.status]}
         </span>
@@ -288,13 +297,15 @@ function ParticipantRow({
           onClick={onRequestArchive}
           className="shrink-0 text-xs font-bold text-muted2 underline disabled:opacity-60"
         >
-          encerrar
+          Encerrar
         </button>
       </div>
       <p className="mt-0.5 text-xs font-semibold text-muted2">
         Desde {startDateLabel}
         {hasDeadline && assignment.progress &&
-          ` · Dia ${assignment.progress.currentDayNumber} de ${assignment.progress.totalDays} · ${assignment.progress.completedWorkoutsCount} treinos feitos`}
+          ` · Dia ${assignment.progress.currentDayNumber} de ${assignment.progress.totalDays} · ${assignment.progress.completedWorkoutsCount} ${
+            assignment.progress.completedWorkoutsCount === 1 ? 'treino feito' : 'treinos feitos'
+          }`}
         {assignment.reportData &&
           ` · ${assignment.reportData.completedWorkoutsCount} treinos${
             assignment.reportData.loadEvolutionPercentage != null
@@ -305,7 +316,7 @@ function ParticipantRow({
       {hasDeadline && assignment.progress && (
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-chip">
           <div
-            className="h-full rounded-full bg-amber-500"
+            className="h-full rounded-full bg-gold"
             style={{ width: `${assignment.progress.progressPercentage}%` }}
           />
         </div>

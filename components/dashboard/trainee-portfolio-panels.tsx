@@ -133,7 +133,7 @@ export function CreateTraineeDirectForm({
         <div className="space-y-1">
           <label
             htmlFor="direct-trainee-name"
-            className="block text-xs font-extrabold uppercase tracking-wide text-muted"
+            className="block text-xs font-extrabold text-muted"
           >
             Nome completo
           </label>
@@ -153,7 +153,7 @@ export function CreateTraineeDirectForm({
         <div className="space-y-1">
           <label
             htmlFor="direct-trainee-cpf"
-            className="block text-xs font-extrabold uppercase tracking-wide text-muted"
+            className="block text-xs font-extrabold text-muted"
           >
             CPF
           </label>
@@ -173,7 +173,7 @@ export function CreateTraineeDirectForm({
         <div className="space-y-1">
           <label
             htmlFor="direct-trainee-username"
-            className="block text-xs font-extrabold uppercase tracking-wide text-muted"
+            className="block text-xs font-extrabold text-muted"
           >
             Apelido (@username)
           </label>
@@ -193,7 +193,7 @@ export function CreateTraineeDirectForm({
               className={`${INPUT_CLASS} pl-8`}
             />
           </div>
-          <p className="text-[11px] font-semibold text-muted2">
+          <p className="text-xs font-semibold text-muted2">
             Sugestão automática. Funciona no login junto com o CPF.
           </p>
         </div>
@@ -202,7 +202,7 @@ export function CreateTraineeDirectForm({
           <div className="flex items-center justify-between">
             <label
               htmlFor="direct-trainee-password"
-              className="block text-xs font-extrabold uppercase tracking-wide text-muted"
+              className="block text-xs font-extrabold text-muted"
             >
               Senha inicial temporária
             </label>
@@ -235,9 +235,11 @@ export function CreateTraineeDirectForm({
             placeholder="Mín. 8 chars (letra, número e especial)"
             className={INPUT_CLASS}
           />
-          <p className="text-[11px] font-semibold text-muted2">
-            {check.minLength ? '✓' : '·'} 8+ chars · {check.hasLetter ? '✓' : '·'} letra ·{' '}
-            {check.hasNumber ? '✓' : '·'} número · {check.hasSpecial ? '✓' : '·'} especial
+          <p className="text-xs font-semibold text-muted2">
+            <span className={check.minLength ? 'text-done' : ''}>8+ caracteres</span>,{' '}
+            <span className={check.hasLetter ? 'text-done' : ''}>letra</span>,{' '}
+            <span className={check.hasNumber ? 'text-done' : ''}>número</span>,{' '}
+            <span className={check.hasSpecial ? 'text-done' : ''}>especial</span>
           </p>
         </div>
       </div>
@@ -382,12 +384,12 @@ export function ImportTraineesCsvPanel({
           onClick={downloadTemplate}
           className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-extrabold text-ink hover:border-brand"
         >
-          ⬇ Baixar modelo CSV
+          Baixar modelo CSV
         </button>
       </div>
 
       <div className="space-y-2">
-        <label className="block text-xs font-extrabold uppercase tracking-wide text-muted">
+        <label className="block text-xs font-extrabold text-muted">
           Selecionar arquivo (.csv)
         </label>
         <input
@@ -401,7 +403,7 @@ export function ImportTraineesCsvPanel({
       <div className="space-y-1">
         <label
           htmlFor="csv-import-textarea"
-          className="block text-xs font-extrabold uppercase tracking-wide text-muted"
+          className="block text-xs font-extrabold text-muted"
         >
           Ou cole o conteúdo CSV
         </label>
@@ -445,7 +447,7 @@ export function ImportTraineesCsvPanel({
                   onClick={() => void copyGeneratedCredentials()}
                   className="rounded-xl bg-chip px-3 py-1.5 text-xs font-extrabold text-ink"
                 >
-                  {copiedCreds ? '✓ Acessos copiados' : 'Copiar acessos'}
+                  {copiedCreds ? 'Acessos copiados' : 'Copiar acessos'}
                 </button>
                 <button
                   type="button"
@@ -638,7 +640,7 @@ export function BroadcastNotePanel({
           <div className="space-y-1">
             <label
               htmlFor="broadcast-note-text"
-              className="block text-xs font-extrabold uppercase tracking-wide text-muted"
+              className="block text-xs font-extrabold text-muted"
             >
               Mensagem
             </label>
@@ -654,7 +656,7 @@ export function BroadcastNotePanel({
               placeholder="Ex.: Aviso de feriado, lembrete de avaliação física ou ajuste de semana…"
               className={INPUT_CLASS}
             />
-            <p className="text-right text-[11px] font-semibold text-muted2">
+            <p className="text-right text-xs font-semibold text-muted2">
               {text.length}/1000
             </p>
           </div>

@@ -7,21 +7,22 @@ import { ApiError } from '@/lib/api/client';
 import { PageHead } from '@/components/dashboard/page-head';
 import { ExerciseBrowser } from '@/components/dashboard/exercise-browser';
 import { AddToWorkoutModal } from '@/components/dashboard/add-to-workout-modal';
+import { useAsyncData } from '@/lib/hooks/use-async-data';
+import { AsyncContent } from '@/components/ui/async-content';
+import { EmptyState, Notice } from '@/components/ui/screen-states';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 type CatalogFilterMode = 'all' | 'favorites' | 'own';
 
 /** Catálogo: busca, grupos musculares, favoritos, exercícios próprios e "+ Treino". */
 export default function ExerciciosPage() {
-  const [favoriteExercises, setFavoriteExercises] = useState<Exercise[]>([]);
+  const favorites = useAsyncData(exercisesApi.favorites);
+  const favoriteExercises = favorites.data ?? [];
   const [filterMode, setFilterMode] = useState<CatalogFilterMode>('all');
   const [isCreatingExercise, setIsCreatingExercise] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [exerciseToAdd, setExerciseToAdd] = useState<Exercise | null>(null);
   const [confirmationMessage, setConfirmationMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    exercisesApi.favorites().then(setFavoriteExercises).catch(() => {});
-  }, []);
 
   const favoriteExerciseIds = new Set(
     favoriteExercises.map((favoriteExercise) => favoriteExercise.id),
@@ -29,18 +30,16 @@ export default function ExerciciosPage() {
 
   async function toggleFavorite(exercise: Exercise) {
     const willBeFavorite = !favoriteExerciseIds.has(exercise.id);
-    setFavoriteExercises((currentFavorites) =>
+    favorites.setData(
       willBeFavorite
-        ? [exercise, ...currentFavorites]
-        : currentFavorites.filter(
-            (favoriteExercise) => favoriteExercise.id !== exercise.id,
-          ),
+        ? [exercise, ...favoriteExercises]
+        : favoriteExercises.filter((favoriteExercise) => favoriteExercise.id !== exercise.id),
     );
     try {
       if (willBeFavorite) await exercisesApi.favorite(exercise.id);
       else await exercisesApi.unfavorite(exercise.id);
     } catch {
-      exercisesApi.favorites().then(setFavoriteExercises).catch(() => {});
+      void favorites.reload();
     }
   }
 
@@ -56,9 +55,7 @@ export default function ExerciciosPage() {
           <>
             <button
               type="button"
-              onClick={() =>
-                setFilterMode((current) => (current === 'own' ? 'all' : 'own'))
-              }
+              onClick={() => setFilterMode((current) => (current === 'own' ? 'all' : 'own'))}
               aria-pressed={isShowingOnlyOwn}
               className={`rounded-xl px-3.5 py-2.5 text-sm font-extrabold ${
                 isShowingOnlyOwn ? 'bg-inverse text-on-inverse' : 'bg-chip text-ink'
@@ -69,38 +66,31 @@ export default function ExerciciosPage() {
             <button
               type="button"
               onClick={() =>
-                setFilterMode((current) =>
-                  current === 'favorites' ? 'all' : 'favorites',
-                )
+                setFilterMode((current) => (current === 'favorites' ? 'all' : 'favorites'))
               }
               aria-pressed={isShowingOnlyFavorites}
-              className={`rounded-xl px-3.5 py-2.5 text-sm font-extrabold ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-extrabold ${
                 isShowingOnlyFavorites ? 'bg-gold-bg text-gold' : 'bg-chip text-ink'
               }`}
             >
-              {isShowingOnlyFavorites ? '★' : '☆'} Favoritos · {favoriteExercises.length}
+              <NavIcon name={isShowingOnlyFavorites ? 'star-filled' : 'star'} />
+              Favoritos{favorites.data ? ` (${favoriteExercises.length})` : ''}
             </button>
             <button
               type="button"
               onClick={() => setIsCreatingExercise((open) => !open)}
               className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand"
             >
-              {isCreatingExercise ? 'Fechar' : '＋ Novo exercício'}
+              {isCreatingExercise ? 'Fechar' : 'Novo exercício'}
             </button>
           </>
         }
       />
       <div className="mx-auto max-w-6xl space-y-3 p-4 sm:p-6 md:p-8">
         {confirmationMessage && (
-          <p className="rounded-2xl border border-done bg-done-bg p-3 text-sm font-bold text-done-ink">
-            ✓ {confirmationMessage}{' '}
-            <button
-              onClick={() => setConfirmationMessage(null)}
-              className="ml-2 underline"
-            >
-              fechar
-            </button>
-          </p>
+          <Notice tone="success" onDismiss={() => setConfirmationMessage(null)}>
+            {confirmationMessage}
+          </Notice>
         )}
 
         {isCreatingExercise && (
@@ -116,43 +106,51 @@ export default function ExerciciosPage() {
           />
         )}
 
-        {isShowingOnlyFavorites && favoriteExercises.length === 0 && (
-          <p className="rounded-2xl bg-chip p-4 text-center text-sm font-bold text-muted">
-            Nenhum favorito ainda. Toque na ☆ de um exercício para salvar aqui.
-          </p>
+        {isShowingOnlyFavorites && favoriteExercises.length === 0 ? (
+          <AsyncContent resource={favorites} errorTitle="Não deu para carregar os favoritos">
+            {() => (
+              <EmptyState
+                icon="star"
+                title="Nenhum favorito ainda"
+                action={{ label: 'Ver o catálogo', onClick: () => setFilterMode('all') }}
+              >
+                Toque na estrela de um exercício para guardar ele aqui.
+              </EmptyState>
+            )}
+          </AsyncContent>
+        ) : (
+          <ExerciseBrowser
+            onlyTheseExercises={isShowingOnlyFavorites ? favoriteExercises : null}
+            onlyOwn={isShowingOnlyOwn}
+            reloadKey={reloadKey}
+            cardActions={(exercise) => {
+              const isFavorite = favoriteExerciseIds.has(exercise.id);
+              return (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setExerciseToAdd(exercise)}
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-brand px-3 text-xs font-extrabold text-white"
+                  >
+                    <NavIcon name="plus" className="h-3.5 w-3.5" strokeWidth={3} />
+                    Treino
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(exercise)}
+                    aria-pressed={isFavorite}
+                    aria-label={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+                    className={`ml-auto flex h-9 w-9 items-center justify-center rounded-full ${
+                      isFavorite ? 'bg-gold-bg text-gold' : 'bg-chip text-muted2'
+                    }`}
+                  >
+                    <NavIcon name={isFavorite ? 'star-filled' : 'star'} />
+                  </button>
+                </div>
+              );
+            }}
+          />
         )}
-        <ExerciseBrowser
-          onlyTheseExercises={isShowingOnlyFavorites ? favoriteExercises : null}
-          onlyOwn={isShowingOnlyOwn}
-          reloadKey={reloadKey}
-          cardActions={(exercise) => {
-            const isFavorite = favoriteExerciseIds.has(exercise.id);
-            return (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setExerciseToAdd(exercise)}
-                  className="rounded-full bg-brand px-2.5 py-1 text-[11px] font-extrabold text-white"
-                >
-                  ＋ Treino
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleFavorite(exercise)}
-                  aria-pressed={isFavorite}
-                  aria-label={
-                    isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'
-                  }
-                  className={`ml-auto rounded-full px-2 py-1 text-[13px] font-extrabold ${
-                    isFavorite ? 'bg-gold-bg text-gold' : 'bg-chip text-muted2'
-                  }`}
-                >
-                  {isFavorite ? '★' : '☆'}
-                </button>
-              </div>
-            );
-          }}
-        />
       </div>
 
       {exerciseToAdd && (
@@ -234,9 +232,7 @@ function CreateExerciseForm({
       onCreated(created);
     } catch (error) {
       setFormError(
-        error instanceof ApiError
-          ? error.message
-          : 'Não foi possível salvar o exercício.',
+        error instanceof ApiError ? error.message : 'Não foi possível salvar o exercício.',
       );
     } finally {
       setIsSaving(false);
@@ -260,10 +256,7 @@ function CreateExerciseForm({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <label
-            htmlFor="new-ex-name"
-            className="block text-xs font-extrabold uppercase tracking-wide text-muted"
-          >
+          <label htmlFor="new-ex-name" className="block text-xs font-extrabold text-muted">
             Nome do exercício
           </label>
           <input
@@ -280,10 +273,7 @@ function CreateExerciseForm({
         </div>
 
         <div className="space-y-1">
-          <label
-            htmlFor="new-ex-group"
-            className="block text-xs font-extrabold uppercase tracking-wide text-muted"
-          >
+          <label htmlFor="new-ex-group" className="block text-xs font-extrabold text-muted">
             Grupo muscular
           </label>
           <select
@@ -304,10 +294,7 @@ function CreateExerciseForm({
         </div>
 
         <div className="space-y-1">
-          <label
-            htmlFor="new-ex-target"
-            className="block text-xs font-extrabold uppercase tracking-wide text-muted"
-          >
+          <label htmlFor="new-ex-target" className="block text-xs font-extrabold text-muted">
             Músculo alvo
           </label>
           <input
@@ -324,10 +311,7 @@ function CreateExerciseForm({
         </div>
 
         <div className="space-y-1">
-          <label
-            htmlFor="new-ex-equipment"
-            className="block text-xs font-extrabold uppercase tracking-wide text-muted"
-          >
+          <label htmlFor="new-ex-equipment" className="block text-xs font-extrabold text-muted">
             Equipamento (opcional)
           </label>
           <input
@@ -342,10 +326,7 @@ function CreateExerciseForm({
       </div>
 
       <div className="space-y-1">
-        <label
-          htmlFor="new-ex-instructions"
-          className="block text-xs font-extrabold uppercase tracking-wide text-muted"
-        >
+        <label htmlFor="new-ex-instructions" className="block text-xs font-extrabold text-muted">
           Orientações de execução (opcional)
         </label>
         <textarea

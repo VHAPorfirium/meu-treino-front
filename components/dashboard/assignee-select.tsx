@@ -1,10 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Assignee, UserSummary } from '@/lib/types';
 import { usersApi, workoutsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { canSendWorkoutToTrainees } from '@/lib/workout/empty-workout-guard';
+import { useAsyncData } from '@/lib/hooks/use-async-data';
+import { AsyncContent } from '@/components/ui/async-content';
+import { EmptyState } from '@/components/ui/screen-states';
+import { NavIcon } from '@/components/ui/nav-icons';
+
+const listTrainees = () => usersApi.list({ role: 'TRAINEE' });
 
 /**
  * E1.1 — "Pra quem é este treino?" Multi-select de alunos (TRAINEE) com salvamento
@@ -22,16 +28,10 @@ export function AssigneeSelect({
   exerciseCount: number;
   onChange: (assignees: Assignee[]) => void;
 }) {
-  const [trainees, setTrainees] = useState<UserSummary[] | null>(null);
+  const loadedTrainees = useAsyncData(listTrainees);
+  const trainees = loadedTrainees.data;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    usersApi
-      .list({ role: 'TRAINEE' })
-      .then(setTrainees)
-      .catch((e) => setError(e instanceof ApiError ? e.message : 'Falha ao carregar alunos'));
-  }, []);
 
   const selected = new Set(value.map((a) => a.id));
   const sendGuard = canSendWorkoutToTrainees(exerciseCount);
@@ -59,20 +59,27 @@ export function AssigneeSelect({
 
   return (
     <div>
-      <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-muted2">
-        Pra quem é este treino
+      <p className="mb-1.5 text-xs font-extrabold text-muted2">
+        Para quem é este treino
       </p>
       {!sendGuard.allowed && (
         <p className="mb-2 rounded-xl border border-gold/40 bg-gold-bg px-3 py-2 text-xs font-bold text-gold">
           {sendGuard.reason}
         </p>
       )}
-      {trainees === null && !error && (
-        <p className="text-sm text-muted2">Carregando alunos…</p>
-      )}
-      {trainees && trainees.length === 0 && (
-        <p className="text-sm text-muted2">Nenhum aluno vinculado ainda.</p>
-      )}
+      <AsyncContent resource={loadedTrainees} errorTitle="Não deu para carregar os alunos" isInline>
+        {(linkedTrainees) =>
+          linkedTrainees.length > 0 ? null : (
+            <EmptyState
+              title="Você ainda não tem alunos"
+              action={{ label: 'Cadastrar ou convidar', href: '/dashboard/alunos' }}
+              isInline
+            >
+              Quando tiver, escolha aqui quem recebe este treino.
+            </EmptyState>
+          )
+        }
+      </AsyncContent>
       <div className="flex flex-wrap gap-1.5">
         {trainees?.map((u) => {
           const on = selected.has(u.id);
@@ -85,11 +92,11 @@ export function AssigneeSelect({
               onClick={() => toggle(u)}
               aria-pressed={on}
               title={!sendGuard.allowed && !on ? (sendGuard.reason ?? undefined) : undefined}
-              className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                 on ? 'bg-brand text-white shadow-brand' : 'bg-chip text-muted'
               }`}
             >
-              {on ? '✓ ' : ''}
+              {on && <NavIcon name="check" className="h-3.5 w-3.5" strokeWidth={3} />}
               {u.name}
             </button>
           );

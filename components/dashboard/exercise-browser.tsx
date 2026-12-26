@@ -23,6 +23,8 @@ import {
 import { GifModal } from './gif-modal';
 import { exercisesApi, muscleGroupsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/screen-states';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 const STRIPE =
   'repeating-linear-gradient(135deg,rgb(var(--color-chip)) 0 6px,rgb(var(--color-line)) 6px 12px)';
@@ -31,8 +33,8 @@ const PAGE_SIZES = [24, 48, 96, 200];
 
 function errorMessage(e: unknown): string {
   return e instanceof ApiError
-    ? `${e.message} (HTTP ${e.status})`
-    : 'Falha de rede — verifique sua conexão.';
+    ? e.message
+    : 'Verifique sua conexão e tente de novo.';
 }
 
 const nf = new Intl.NumberFormat('pt-BR');
@@ -188,6 +190,14 @@ export function ExerciseBrowser({
 
   const temFiltro = Boolean(group || equipment || normalizedSearch);
 
+  function clearFilters() {
+    setGroup('');
+    setEquipment('');
+    setSearch('');
+    setDebounced('');
+    setPage(1);
+  }
+
   return (
     <div>
       <input
@@ -255,64 +265,33 @@ export function ExerciseBrowser({
 
         {temFiltro && (
           <button
-            onClick={() => {
-              setGroup('');
-              setEquipment('');
-              setSearch('');
-              setDebounced('');
-              setPage(1);
-            }}
+            onClick={clearFilters}
             className="rounded-full bg-chip px-3 py-1.5 text-xs font-bold text-muted"
           >
             Limpar filtros
           </button>
         )}
 
-        {/* contador — só mostra resultado vazio depois que a resposta chegou */}
-        {viewState === 'loading' ? (
-          <span
-            role="status"
-            aria-live="polite"
-            className="w-full text-xs font-semibold text-muted2 sm:ml-auto sm:w-auto"
-          >
-            {normalizedSearch ? 'Buscando…' : 'Carregando…'}
+        {/* contador — só aparece depois que a resposta chegou */}
+        {viewState === 'results' && (
+          <span className="w-full text-xs font-semibold text-muted2 sm:ml-auto sm:w-auto">
+            {`${nf.format(total)} exercício${total > 1 ? 's' : ''}${
+              temFiltro ? ' (filtrado)' : ''
+            }${isShowingFixedList ? '' : `, página ${data?.page ?? 1} de ${nf.format(totalPages)}`}`}
           </span>
-        ) : (
-          viewState !== 'error' && (
-            <span className="w-full text-xs font-semibold text-muted2 sm:ml-auto sm:w-auto">
-              {viewState === 'empty'
-                ? 'Nenhum resultado'
-                : `${nf.format(total)} exercício${total > 1 ? 's' : ''}${
-                    temFiltro ? ' (filtrado)' : ''
-                  }${isShowingFixedList ? '' : ` · página ${data?.page ?? 1} de ${nf.format(totalPages)}`}`}
-            </span>
-          )
         )}
       </div>
 
       {viewState === 'loading' && (
-        <p
-          role="status"
-          aria-live="polite"
-          className="py-6 text-center text-sm font-semibold text-muted2"
-        >
-          {normalizedSearch ? 'Buscando exercícios…' : 'Carregando exercícios…'}
-        </p>
+        <LoadingState label="Carregando exercícios" rowCount={5} />
       )}
 
       {viewState === 'error' && (
-        <div className="my-4 rounded-2xl border border-line bg-card p-4 text-center">
-          <p className="text-sm font-extrabold text-brand-ink">
-            Não foi possível carregar o catálogo.
-          </p>
-          <p className="mt-1 text-xs font-semibold text-muted2">{error}</p>
-          <button
-            onClick={() => setAttempt((n) => n + 1)}
-            className="mt-3 rounded-full bg-inverse px-4 py-2 text-xs font-bold text-on-inverse"
-          >
-            Tentar de novo
-          </button>
-        </div>
+        <ErrorState
+          title="Não deu para carregar o catálogo"
+          message={error ?? undefined}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
       )}
 
       {viewState === 'results' &&
@@ -344,7 +323,7 @@ export function ExerciseBrowser({
                     >
                       <Thumb url={ex.thumbnailUrl} />
                       <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/0 text-transparent transition group-hover:bg-black/55 group-hover:text-white">
-                        ▶
+                        <NavIcon name="play" className="h-5 w-5" />
                       </span>
                     </button>
 
@@ -361,7 +340,7 @@ export function ExerciseBrowser({
                         >
                           <span className="line-clamp-2">{displayName}</span>
                           {ex.createdById && (
-                            <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-[10px] font-extrabold text-brand-ink">
+                            <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-xs font-extrabold text-brand-ink">
                               Próprio
                             </span>
                           )}
@@ -375,7 +354,7 @@ export function ExerciseBrowser({
                           escolhido ? 'bg-brand text-white' : 'bg-chip text-ink'
                         }`}
                       >
-                        {escolhido ? '✓' : '+'}
+                        <NavIcon name={escolhido ? 'check' : 'plus'} strokeWidth={3} />
                       </span>
                     </button>
                   </div>
@@ -425,7 +404,7 @@ export function ExerciseBrowser({
                             mode: escolhido.config.mode === 'TIME' ? 'REPS' : 'TIME',
                           })
                         }
-                        className="text-[11px] font-bold text-muted2 underline"
+                        className="text-xs font-bold text-muted2 underline"
                       >
                         {escolhido.config.mode === 'TIME'
                           ? 'medir por séries e repetições'
@@ -471,12 +450,12 @@ export function ExerciseBrowser({
                       >
                         <span className="line-clamp-2">{displayName}</span>
                         {ex.createdById && (
-                          <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-[10px] font-extrabold text-brand-ink">
+                          <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-xs font-extrabold text-brand-ink">
                             Próprio
                           </span>
                         )}
                       </p>
-                      <p className="mt-1 truncate text-[11px] font-semibold text-muted2">
+                      <p className="mt-1 truncate text-xs font-semibold text-muted2">
                         {musculoExercicio(ex)} · {equipamentoExercicio(ex)}
                       </p>
                     </div>
@@ -489,9 +468,15 @@ export function ExerciseBrowser({
         ))}
 
       {viewState === 'empty' && (
-        <p className="py-8 text-center text-sm font-semibold text-muted2">
-          Nenhum exercício encontrado.
-        </p>
+        <EmptyState
+          icon="search"
+          title="Nenhum exercício encontrado"
+          action={temFiltro ? { label: 'Limpar filtros', onClick: clearFilters } : undefined}
+        >
+          {temFiltro
+            ? 'Tente outro nome, músculo ou aparelho.'
+            : 'O catálogo ainda não tem exercícios cadastrados.'}
+        </EmptyState>
       )}
 
       {vendoGif && (
@@ -546,16 +531,15 @@ function Paginacao({
         className={`${btn} bg-chip text-ink`}
         onClick={() => onGo(1)}
         disabled={page === 1}
-        aria-label="Primeira página"
       >
-        ««
+        Primeira
       </button>
       <button
         className={`${btn} bg-chip text-ink`}
         onClick={() => onGo(page - 1)}
         disabled={page === 1}
       >
-        ‹ Anterior
+        Anterior
       </button>
 
       {numeros.map((n, i) =>
@@ -582,15 +566,14 @@ function Paginacao({
         onClick={() => onGo(page + 1)}
         disabled={page === totalPages}
       >
-        Próxima ›
+        Próxima
       </button>
       <button
         className={`${btn} bg-chip text-ink`}
         onClick={() => onGo(totalPages)}
         disabled={page === totalPages}
-        aria-label="Última página"
       >
-        »»
+        Última
       </button>
     </nav>
   );
@@ -609,7 +592,7 @@ function CampoConfig({
   texto?: boolean;
 }) {
   return (
-    <label className="text-[10px] font-extrabold uppercase tracking-wide text-muted2">
+    <label className="text-xs font-extrabold text-muted2">
       {label}
       <input
         inputMode={texto ? 'text' : 'numeric'}

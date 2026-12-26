@@ -19,6 +19,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import type { ExerciseMode, WorkoutExerciseItem } from '@/lib/types';
 import { descrevePrescricao, nomeExercicio } from '@/lib/exercicios/modo';
+import { NavIcon } from '@/components/ui/nav-icons';
 
 /**
  * E1 + E2 — lista de exercícios do treino: arrastar pra reordenar, editar inline
@@ -182,7 +183,7 @@ function Row({
             {...attributes}
             {...listeners}
           >
-            ⋮⋮
+            <NavIcon name="grip" className="h-5 w-5" />
           </button>
           <span className="w-5 shrink-0 text-center font-extrabold text-muted2">{item.order}</span>
           <span className="min-w-0 flex-1 break-words font-semibold leading-snug text-ink2 sm:truncate">
@@ -214,7 +215,7 @@ function Row({
                 aria-label="Remover exercício"
                 className="rounded-lg bg-chip px-2.5 py-1 text-xs font-bold text-brand-ink disabled:opacity-50"
               >
-                ✕
+                <NavIcon name="close" />
               </button>
             </div>
           </div>
@@ -268,7 +269,7 @@ function Row({
             <button
               type="button"
               onClick={() => setMode((m) => (m === 'TIME' ? 'REPS' : 'TIME'))}
-              className="text-[11px] font-bold text-muted2 underline"
+              className="text-xs font-bold text-muted2 underline"
             >
               {mode === 'TIME' ? 'medir por séries e repetições' : 'medir por tempo'}
             </button>
@@ -311,7 +312,7 @@ function Field({
   text?: boolean;
 }) {
   return (
-    <label className="min-w-0 text-[10px] font-extrabold uppercase tracking-wide text-muted2">
+    <label className="min-w-0 text-xs font-extrabold text-muted2">
       {label}
       <input
         inputMode={text ? 'text' : 'numeric'}

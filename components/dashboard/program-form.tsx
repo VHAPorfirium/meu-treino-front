@@ -5,27 +5,30 @@ import type { CreateProgramPayload, ProgramType } from '@/lib/types';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
 import { ProgramTypeSelector } from './program-type-selector';
 import {
+  retryWhenFailed,
   SelectableChipList,
   type SelectableChipOption,
   toggleIdInSet,
 } from './selectable-chip-list';
 import { canApplyProgramWorkouts } from '@/lib/workout/empty-workout-guard';
+import type { AsyncResource } from '@/lib/hooks/use-async-data';
 
 const INPUT_CLASS_NAME =
   'w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-base font-medium text-ink placeholder:text-muted2 focus:border-brand focus:outline-none';
 
 /** Formulário de criação: nome, tipo, duração (só quando o tipo pede), treinos e alunos. */
 export function ProgramForm({
-  workoutOptions,
+  workoutOptions: loadedWorkoutOptions,
   traineeOptions,
   onSubmit,
   onCancel,
 }: {
-  workoutOptions: SelectableChipOption[] | null;
-  traineeOptions: SelectableChipOption[] | null;
+  workoutOptions: AsyncResource<SelectableChipOption[]>;
+  traineeOptions: AsyncResource<SelectableChipOption[]>;
   onSubmit: (payload: CreateProgramPayload) => Promise<void>;
   onCancel: () => void;
 }) {
+  const workoutOptions = loadedWorkoutOptions.data;
   const [programName, setProgramName] = useState('');
   const [programDescription, setProgramDescription] = useState('');
   const [selectedProgramType, setSelectedProgramType] = useState<ProgramType>('CONTINUOUS');
@@ -116,7 +119,7 @@ export function ProgramForm({
 
       {selectedTypeRule.durationField && (
         <label className="block">
-          <span className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wide text-muted2">
+          <span className="mb-1.5 block text-xs font-extrabold text-muted2">
             Duração ({selectedTypeRule.durationUnitLabel})
           </span>
           <input
@@ -135,6 +138,7 @@ export function ProgramForm({
       <SelectableChipList
         title="Treinos do programa"
         options={workoutOptions}
+        onRetry={retryWhenFailed(loadedWorkoutOptions)}
         selectedIds={selectedWorkoutIds}
         onToggle={(workoutId) => setSelectedWorkoutIds((current) => toggleIdInSet(current, workoutId))}
         emptyMessage="Crie os treinos primeiro na aba Treinos."
@@ -142,10 +146,11 @@ export function ProgramForm({
 
       <SelectableChipList
         title="Alunos participantes"
-        options={traineeOptions}
+        options={traineeOptions.data}
+        onRetry={retryWhenFailed(traineeOptions)}
         selectedIds={selectedTraineeIds}
         onToggle={(traineeId) => setSelectedTraineeIds((current) => toggleIdInSet(current, traineeId))}
-        emptyMessage="Nenhum aluno vinculado ainda."
+        emptyMessage="Você ainda não tem alunos. Cadastre ou convide na aba Alunos."
       />
       <p className="text-xs font-semibold text-muted2">
         Quem já estiver em outro programa sai dele e entra neste. Os treinos escolhidos aparecem

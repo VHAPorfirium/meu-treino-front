@@ -1,11 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import type {
   ConfigExercicio,
   Exercise,
   ExercicioSelecionado,
-  Workout,
   WorkoutDetail,
   WorkoutExerciseItem,
 } from '@/lib/types';
@@ -17,7 +16,14 @@ import { ExerciseBrowser } from '@/components/dashboard/exercise-browser';
 import { AssigneeSelect } from '@/components/dashboard/assignee-select';
 import { SortableExerciseList } from '@/components/dashboard/sortable-exercise-list';
 import { useMediaQuery } from '@/lib/hooks/use-media-query';
-import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
+import { useAsyncData } from '@/lib/hooks/use-async-data';
+import { useQueryState } from '@/lib/navigation/use-query-state';
+import { useModalDismiss } from '@/lib/navigation/use-modal-dismiss';
+import { ProgramTypeIcon } from '@/components/programs/program-type-icon';
+import { AsyncContent } from '@/components/ui/async-content';
+import { EmptyState, LoadingState, Notice } from '@/components/ui/screen-states';
+import { NavIcon } from '@/components/ui/nav-icons';
+import { AppLoading } from '@/components/layout/app-loading';
 
 type WorkoutListFilter = 'all' | 'in-program' | 'standalone';
 
@@ -34,8 +40,19 @@ function msg(e: unknown, fallback: string) {
 }
 
 export default function TreinosPage() {
-  const [workouts, setWorkouts] = useState<Workout[]>([]);
-  const [loadingWorkouts, setLoadingWorkouts] = useState(true);
+  return (
+    <Suspense fallback={<AppLoading />}>
+      <TreinosContent />
+    </Suspense>
+  );
+}
+
+function TreinosContent() {
+  const loadedWorkouts = useAsyncData(workoutsApi.list);
+  const { reload: refresh } = loadedWorkouts;
+  const workouts = loadedWorkouts.data ?? [];
+  const { getQuery, setQuery } = useQueryState();
+  const selectedWorkoutId = getQuery('treino');
   const [detail, setDetail] = useState<WorkoutDetail | null>(null);
   const [creating, setCreating] = useState(false);
   const [creatingBusy, setCreatingBusy] = useState(false);
@@ -53,21 +70,35 @@ export default function TreinosPage() {
       .toLocaleLowerCase('pt-BR')
       .includes(searchText.trim().toLocaleLowerCase('pt-BR'));
     const matchesFilter =
-      listFilter === 'all' || (listFilter === 'in-program' ? Boolean(workout.program) : !workout.program);
+      listFilter === 'all' ||
+      (listFilter === 'in-program' ? Boolean(workout.program) : !workout.program);
     return matchesSearch && matchesFilter;
   });
 
-  const refresh = useCallback(async () => {
+  const selectWorkout = (workoutId: string | null) => setQuery({ treino: workoutId });
+
+  const loadDetail = useCallback(async (id: string) => {
+    setError(null);
     try {
-      setWorkouts(await workoutsApi.list());
-    } finally {
-      setLoadingWorkouts(false);
+      setDetail(await workoutsApi.get(id));
+    } catch (e) {
+      setError(msg(e, 'Não foi possível abrir o treino'));
     }
   }, []);
 
   useEffect(() => {
-    refresh().catch((e) => setError(msg(e, 'Não foi possível carregar os treinos')));
-  }, [refresh]);
+    setDetail(null);
+    setError(null);
+    if (!selectedWorkoutId) return;
+    let isStale = false;
+    workoutsApi
+      .get(selectedWorkoutId)
+      .then((loadedDetail) => !isStale && setDetail(loadedDetail))
+      .catch((e) => !isStale && setError(msg(e, 'Não foi possível abrir o treino')));
+    return () => {
+      isStale = true;
+    };
+  }, [selectedWorkoutId]);
 
   async function createWorkout() {
     if (!name.trim() || creatingBusy) return;
@@ -81,27 +112,12 @@ export default function TreinosPage() {
       setName('');
       setDay('');
       setCreating(false);
-      // o treino JÁ foi criado aqui. Se a recarga da lista falhar, a mensagem
-      // tem que falar de recarga — dizer "não foi possível criar" era mentira.
-      try {
-        await refresh();
-        await openDetail(w.id); // já abre pra configurar destinatários/exercícios
-      } catch (e) {
-        setError(msg(e, 'Treino criado, mas não foi possível recarregar a lista'));
-      }
+      await refresh();
+      selectWorkout(w.id); // já abre pra configurar destinatários/exercícios
     } catch (e) {
       setError(msg(e, 'Não foi possível criar'));
     } finally {
       setCreatingBusy(false);
-    }
-  }
-
-  async function openDetail(id: string) {
-    setError(null);
-    try {
-      setDetail(await workoutsApi.get(id));
-    } catch (e) {
-      setError(msg(e, 'Não foi possível abrir o treino'));
     }
   }
 
@@ -115,19 +131,16 @@ export default function TreinosPage() {
             onClick={() => setCreating((c) => !c)}
             className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand"
           >
-            + Criar treino
+            Criar treino
           </button>
         }
       />
 
       <div className="mx-auto max-w-6xl space-y-3 p-4 sm:p-6 md:p-8">
         {error && (
-          <div className="rounded-2xl border border-line bg-card p-3 text-sm font-semibold text-brand-ink">
-            {error}{' '}
-            <button onClick={() => setError(null)} className="ml-2 underline">
-              fechar
-            </button>
-          </div>
+          <Notice tone="error" onDismiss={() => setError(null)}>
+            {error}
+          </Notice>
         )}
 
         {creating && (
@@ -168,7 +181,7 @@ export default function TreinosPage() {
             <input
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
-              placeholder="🔍 Buscar treino"
+              placeholder="Buscar treino"
               className="w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-sm font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none"
             />
             <div className="flex flex-wrap gap-1.5">
@@ -183,7 +196,7 @@ export default function TreinosPage() {
             </div>
 
             {visibleWorkouts.map((w) => {
-              const isSelected = detail?.id === w.id;
+              const isSelected = selectedWorkoutId === w.id;
               return (
                 <div
                   key={w.id}
@@ -191,7 +204,8 @@ export default function TreinosPage() {
                 >
                   <button
                     className="flex w-full min-w-0 items-center gap-3 text-left"
-                    onClick={() => (isSelected ? setDetail(null) : openDetail(w.id))}
+                    aria-expanded={isSelected}
+                    onClick={() => selectWorkout(isSelected ? null : w.id)}
                   >
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-chip font-display text-base font-extrabold text-ink">
                       {String.fromCharCode(65 + (workouts.indexOf(w) % 26))}
@@ -200,15 +214,20 @@ export default function TreinosPage() {
                       <div className="flex items-center gap-1.5">
                         <p className="truncate text-sm font-extrabold">{w.name}</p>
                         {w.clonedFromId && (
-                          <span className="shrink-0 rounded-full bg-chip px-2 py-0.5 text-[10px] font-extrabold text-muted">
+                          <span className="shrink-0 rounded-full bg-chip px-2 py-0.5 text-xs font-extrabold text-muted">
                             Portado
                           </span>
                         )}
                       </div>
                       <p className="truncate text-xs font-bold text-muted2">
-                        {w.program
-                          ? `${PROGRAM_TYPE_RULES[w.program.type].icon} ${w.program.name}`
-                          : 'Avulso'}
+                        {w.program ? (
+                          <>
+                            <ProgramTypeIcon programType={w.program.type} />
+                            {w.program.name}
+                          </>
+                        ) : (
+                          'Avulso'
+                        )}
                         {w._count ? ` · ${w._count.exercises} ex.` : ''}
                         {w.dayOfWeek != null ? ` · ${DAYS[w.dayOfWeek]}` : ''}
                         {w.assignees && w.assignees.length > 0
@@ -217,7 +236,7 @@ export default function TreinosPage() {
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold ${
                         w.active ? 'bg-done-bg text-done-ink' : 'bg-chip text-muted'
                       }`}
                     >
@@ -225,6 +244,11 @@ export default function TreinosPage() {
                     </span>
                   </button>
 
+                  {isSelected && !detail && !isWideScreen && !error && (
+                    <div className="mt-3">
+                      <LoadingState isInline />
+                    </div>
+                  )}
                   {isSelected && detail && !isWideScreen && (
                     <WorkoutEditor
                       detail={detail}
@@ -233,7 +257,7 @@ export default function TreinosPage() {
                         await refresh();
                       }}
                       onDeleted={async () => {
-                        setDetail(null);
+                        selectWorkout(null);
                         await refresh();
                       }}
                       onAddExercise={() => setPicker(true)}
@@ -244,15 +268,34 @@ export default function TreinosPage() {
               );
             })}
 
-            {loadingWorkouts && workouts.length === 0 && !error && (
-              <p className="py-10 text-center text-muted2">Carregando treinos…</p>
-            )}
-            {!loadingWorkouts && workouts.length === 0 && !creating && !error && (
-              <p className="py-10 text-center text-muted2">Nenhum treino criado ainda.</p>
-            )}
-            {workouts.length > 0 && visibleWorkouts.length === 0 && (
-              <p className="py-6 text-center text-sm text-muted2">Nenhum treino com esse filtro.</p>
-            )}
+            <AsyncContent resource={loadedWorkouts} errorTitle="Não deu para carregar os treinos">
+              {() => {
+                if (workouts.length === 0) {
+                  return creating ? null : (
+                    <EmptyState
+                      icon="workouts"
+                      title="Nenhum treino criado ainda"
+                      action={{ label: 'Criar treino', onClick: () => setCreating(true) }}
+                    >
+                      Monte o primeiro e escolha para quais alunos ele vai.
+                    </EmptyState>
+                  );
+                }
+                return visibleWorkouts.length > 0 ? null : (
+                  <EmptyState
+                    icon="search"
+                    title="Nenhum treino com esse filtro"
+                    action={{
+                      label: 'Limpar filtros',
+                      onClick: () => {
+                        setSearchText('');
+                        setListFilter('all');
+                      },
+                    }}
+                  />
+                );
+              }}
+            </AsyncContent>
           </div>
 
           {isWideScreen && (
@@ -261,12 +304,17 @@ export default function TreinosPage() {
                 <div className="min-w-0 rounded-2xl border border-line bg-card p-5">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-xs font-bold text-muted2">
-                      {detail.program
-                        ? `Programa: ${PROGRAM_TYPE_RULES[detail.program.type].icon} ${detail.program.name}`
-                        : 'Treino avulso (fora de programa)'}
+                      {detail.program ? (
+                        <>
+                          <ProgramTypeIcon programType={detail.program.type} />
+                          {detail.program.name}
+                        </>
+                      ) : (
+                        'Treino avulso (fora de programa)'
+                      )}
                     </p>
                     {detail.clonedFromId && (
-                      <span className="rounded-full bg-chip px-2 py-0.5 text-[10px] font-extrabold text-muted">
+                      <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-extrabold text-muted">
                         Portado de personal anterior
                       </span>
                     )}
@@ -278,18 +326,21 @@ export default function TreinosPage() {
                       await refresh();
                     }}
                     onDeleted={async () => {
-                      setDetail(null);
+                      selectWorkout(null);
                       await refresh();
                     }}
                     onAddExercise={() => setPicker(true)}
                     onError={setError}
                   />
                 </div>
+              ) : selectedWorkoutId && !error ? (
+                <LoadingState rowCount={4} />
               ) : (
-                <div className="rounded-2xl border border-dashed border-line3 p-10 text-center text-muted2">
-                  <p className="text-3xl">📋</p>
-                  <p className="mt-2 font-semibold">Selecione um treino para editar</p>
-                </div>
+                workouts.length > 0 && (
+                  <EmptyState icon="workouts" title="Escolha um treino">
+                    Toque em um treino da lista para editar exercícios, dia e alunos.
+                  </EmptyState>
+                )
               )}
             </div>
           )}
@@ -302,12 +353,7 @@ export default function TreinosPage() {
           onClose={() => setPicker(false)}
           onAdded={async () => {
             setPicker(false);
-            try {
-              await openDetail(detail.id);
-              await refresh();
-            } catch (e) {
-              setError(msg(e, 'Exercícios adicionados, mas não foi possível recarregar o treino'));
-            }
+            await Promise.all([loadDetail(detail.id), refresh()]);
           }}
         />
       )}
@@ -366,8 +412,7 @@ function WorkoutEditor({
       () => workoutsApi.update(detail.id, { active: !detail.active }),
       'Não foi possível alterar o status',
     );
-  const duplicate = () =>
-    run(() => workoutsApi.duplicate(detail.id), 'Não foi possível duplicar');
+  const duplicate = () => run(() => workoutsApi.duplicate(detail.id), 'Não foi possível duplicar');
 
   async function confirmRemove() {
     setBusy(true);
@@ -473,11 +518,13 @@ function WorkoutEditor({
 
       {/* exercícios (E1/E2) */}
       <div className="min-w-0">
-        <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-muted2">
-          Exercícios {detail.exercises.length > 1 ? '· arraste pra reordenar' : ''}
+        <p className="mb-1.5 text-xs font-extrabold text-muted2">
+          Exercícios{detail.exercises.length > 1 ? ' (arraste para reordenar)' : ''}
         </p>
         {detail.exercises.length === 0 && (
-          <p className="text-sm text-muted2">Sem exercícios ainda.</p>
+          <EmptyState title="Nenhum exercício ainda" isInline>
+            Adicione pelo menos um para poder enviar o treino.
+          </EmptyState>
         )}
         <SortableExerciseList
           items={detail.exercises}
@@ -489,7 +536,7 @@ function WorkoutEditor({
           onClick={onAddExercise}
           className="mt-2 w-full rounded-xl border-2 border-ink py-2.5 text-sm font-extrabold"
         >
-          + Adicionar exercício
+          Adicionar exercício
         </button>
       </div>
 
@@ -631,17 +678,14 @@ function AddExerciseModal({
         escolhidos.map(({ exercise, config }) => {
           const restTrimmed = config.rest.trim();
           const rest = restTrimmed === '' ? NaN : Number(restTrimmed);
-          const restSeconds =
-            Number.isFinite(rest) && rest >= 0 ? Math.round(rest) : undefined;
+          const restSeconds = Number.isFinite(rest) && rest >= 0 ? Math.round(rest) : undefined;
 
           if (config.mode === 'TIME') {
             const min = Number(config.minutes);
             return {
               exerciseId: exercise.id,
               mode: 'TIME' as const,
-              durationSeconds: Math.round(
-                (Number.isFinite(min) && min > 0 ? min : 20) * 60,
-              ),
+              durationSeconds: Math.round((Number.isFinite(min) && min > 0 ? min : 20) * 60),
               restSeconds,
             };
           }
@@ -663,13 +707,7 @@ function AddExerciseModal({
     }
   }
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useModalDismiss(onClose);
 
   return (
     <div
@@ -705,10 +743,10 @@ function AddExerciseModal({
                   key={exercise.id}
                   onClick={() => onToggle(exercise)}
                   title="Remover da seleção"
-                  className="flex max-w-full items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-[11px] font-bold text-ink"
+                  className="flex max-w-full items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-xs font-bold text-ink"
                 >
                   <span className="truncate">{nomeExercicio(exercise)}</span>
-                  <span className="text-muted2">×</span>
+                  <NavIcon name="close" className="h-3 w-3 shrink-0 text-muted" />
                 </button>
               ))}
             </div>

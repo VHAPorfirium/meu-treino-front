@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import type { ProgressSummary } from '@/lib/types';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { usersApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { PageHead } from '@/components/dashboard/page-head';
 import { FiltroAluno, useNomeAluno } from '@/components/dashboard/filtro-aluno';
@@ -10,6 +9,10 @@ import {
   findCurrentWeekSessionsCount,
   formatWeeklyGoal,
 } from '@/lib/trainee/weekly-goal';
+import { useAsyncData } from '@/lib/hooks/use-async-data';
+import { useQueryState } from '@/lib/navigation/use-query-state';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/screen-states';
+import { AppLoading } from '@/components/layout/app-loading';
 
 function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString('pt-BR', {
@@ -18,40 +21,36 @@ function shortDate(iso: string) {
   });
 }
 
+const listTrainees = () => usersApi.list({ role: 'TRAINEE' });
+
 export default function EvolucaoPage() {
-  const [data, setData] = useState<ProgressSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  return (
+    <Suspense fallback={<AppLoading />}>
+      <EvolucaoContent />
+    </Suspense>
+  );
+}
+
+function EvolucaoContent() {
   const [exercise, setExercise] = useState('');
-  const [hasTrainees, setHasTrainees] = useState(true);
 
   // '' = todos os alunos somados
-  const [alunoId, setAlunoId] = useState('');
+  const { getQuery, setQuery } = useQueryState();
+  const alunoId = getQuery('aluno');
   const nomeAluno = useNomeAluno(alunoId);
 
-  useEffect(() => {
-    usersApi
-      .list({ role: 'TRAINEE' })
-      .then((list) => setHasTrainees(list.length > 0))
-      .catch(() => {});
-  }, []);
+  const loadProgress = useCallback(
+    () => workoutLogsApi.progress(alunoId || undefined),
+    [alunoId],
+  );
+  const progress = useAsyncData(loadProgress);
+  const { data } = progress;
+  const { data: trainees } = useAsyncData(listTrainees);
 
+  // o catálogo de exercícios muda por aluno — reancora a seleção do gráfico
   useEffect(() => {
-    let cancelado = false;
-    setData(null);
-    setError(null);
-    workoutLogsApi
-      .progress(alunoId || undefined)
-      .then((d) => {
-        if (cancelado) return;
-        setData(d);
-        // o catálogo de exercícios muda por aluno — reancora a seleção do gráfico
-        setExercise(d.loadProgression?.[0]?.exercise ?? '');
-      })
-      .catch(() => !cancelado && setError('Não foi possível carregar a evolução.'));
-    return () => {
-      cancelado = true;
-    };
-  }, [alunoId]);
+    setExercise(data?.loadProgression?.[0]?.exercise ?? '');
+  }, [data]);
 
   const freqBars = useMemo(
     () =>
@@ -86,21 +85,27 @@ export default function EvolucaoPage() {
     <>
       <PageHead
         eyebrow="Acompanhamento"
-        title={nomeAluno ? `Evolução · ${nomeAluno.split(' ')[0]}` : 'Evolução'}
+        title={nomeAluno ? `Evolução de ${nomeAluno.split(' ')[0]}` : 'Evolução'}
       />
       <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6 md:p-8">
-        <FiltroAluno value={alunoId} onChange={setAlunoId} />
+        <FiltroAluno value={alunoId} onChange={(nextAlunoId) => setQuery({ aluno: nextAlunoId || null })} />
 
-        {!hasTrainees && !error && (
-          <p className="rounded-2xl border border-line bg-card p-4 text-sm font-semibold text-muted2">
-            Nenhum aluno vinculado ainda. Vincule alunos na aba Alunos para acompanhar a frequência e progressão de carga.
-          </p>
+        {trainees?.length === 0 && (
+          <EmptyState
+            icon="students"
+            title="Você ainda não tem alunos"
+            action={{ label: 'Cadastrar ou convidar', href: '/dashboard/alunos' }}
+          >
+            Quando tiver, a frequência e a carga deles aparecem aqui.
+          </EmptyState>
         )}
 
-        {error && <p className="text-brand-ink">{error}</p>}
-        {!data && !error && <p className="text-muted2">Carregando…</p>}
+        {!data && progress.hasFailed && (
+          <ErrorState title="Não deu para carregar a evolução" onRetry={() => void progress.reload()} />
+        )}
+        {!data && !progress.hasFailed && <LoadingState rowCount={4} />}
 
-        {data && (
+        {data && trainees?.length !== 0 && (
           <>
             <div className="grid min-w-0 gap-5 lg:grid-cols-2">
               <Panel
@@ -135,7 +140,7 @@ export default function EvolucaoPage() {
                 <LineChart points={loadSeries} />
                 {loadDifference !== null && (
                   <p className={`mt-3 text-sm font-extrabold ${loadDifference >= 0 ? 'text-done' : 'text-skip'}`}>
-                    {loadDifference >= 0 ? '▲' : '▼'} {loadDifference >= 0 ? '+' : ''}
+                    {loadDifference >= 0 ? '+' : ''}
                     {loadDifference.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg
                     {loadDifferencePercentage !== null ? ` (${loadDifferencePercentage >= 0 ? '+' : ''}${loadDifferencePercentage}%)` : ''}{' '}
                     no período
@@ -147,7 +152,9 @@ export default function EvolucaoPage() {
             <div className="grid min-w-0 gap-5 lg:grid-cols-2">
               <Panel title="Mais trocados">
                 {data.mostReplaced.length === 0 ? (
-                  <p className="text-sm text-muted2">Nenhuma troca registrada.</p>
+                  <EmptyState title="Nenhuma troca" isInline>
+                    Exercícios que os alunos substituem aparecem aqui.
+                  </EmptyState>
                 ) : (
                   <div className="space-y-2.5">
                     {data.mostReplaced.map((r, i) => (
@@ -156,7 +163,7 @@ export default function EvolucaoPage() {
                         className="flex items-center justify-between gap-2 text-sm"
                       >
                         <span className="min-w-0 flex-1 truncate font-semibold">
-                          {r.from} <span className="text-replace">→</span> {r.to}
+                          {r.from} <span className="text-muted">por</span> {r.to}
                         </span>
                         <span className="shrink-0 font-extrabold text-replace">
                           {r.count}×
@@ -169,7 +176,9 @@ export default function EvolucaoPage() {
 
               <Panel title="Mais pulados">
                 {data.mostSkipped.length === 0 ? (
-                  <p className="text-sm text-muted2">Nenhum exercício pulado.</p>
+                  <EmptyState title="Nenhum exercício pulado" isInline>
+                    Exercícios que os alunos pulam aparecem aqui.
+                  </EmptyState>
                 ) : (
                   <div className="space-y-2.5">
                     {data.mostSkipped.map((s) => (
