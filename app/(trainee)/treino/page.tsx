@@ -20,6 +20,7 @@ import {
   workoutLetter,
 } from '@/lib/trainee/workout-history';
 import { AppHeader } from '@/components/layout/app-header';
+import { TraineeFirstSteps } from '@/components/onboarding/trainee-first-steps';
 import { ConnectionStatus } from '@/components/layout/connection-status';
 import { PwaInstallBanner } from '@/components/layout/pwa-install-banner';
 import { PushOptIn } from '@/components/layout/push-opt-in';
@@ -33,6 +34,7 @@ import { NavIcon } from '@/components/ui/nav-icons';
 import { ChallengeCompletedCelebration } from '@/components/programs/challenge-completed-celebration';
 
 const MAXIMUM_OTHER_WORKOUTS = 4;
+const INVITE_ELEMENT_ID = 'convite-do-personal';
 
 function describeToday(): string {
   return new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -51,27 +53,39 @@ export default function TodayPage() {
     closeCelebration,
   } = useCurrentProgram();
 
-  const reloadWorkoutsAndProgram = useCallback(() => {
-    void reload();
-    void loadCurrentProgram();
+  const reloadWorkoutsAndProgram = useCallback(async () => {
+    await Promise.all([reload(), loadCurrentProgram()]);
   }, [reload, loadCurrentProgram]);
-  const trainerLinks = useTrainerLinks({ onLinkAccepted: reloadWorkoutsAndProgram });
+  const trainerLinks = useTrainerLinks({ onLinkAccepted: () => void reloadWorkoutsAndProgram() });
 
   useEffect(() => {
     // marcações feitas sem rede sobem ao abrir o app, não só ao voltar para a sessão
     wireAutoFlush();
-    reloadWorkoutsAndProgram();
+    void reloadWorkoutsAndProgram();
     // o app instalado volta do segundo plano sem recarregar: "hoje" pode já ser outro dia
     const reloadWhenVisible = () => {
-      if (document.visibilityState === 'visible') reloadWorkoutsAndProgram();
+      if (document.visibilityState === 'visible') void reloadWorkoutsAndProgram();
     };
     document.addEventListener('visibilitychange', reloadWhenVisible);
     return () => document.removeEventListener('visibilitychange', reloadWhenVisible);
   }, [reloadWorkoutsAndProgram]);
 
-  const isReady = data !== null && isCurrentProgramLoaded;
   const programWithDeadline = currentProgram?.hasDeadline ? currentProgram : null;
+  const isFirstAccess =
+    data !== null &&
+    data.assignedWorkouts.length === 0 &&
+    data.historyEntries.length === 0 &&
+    programWithDeadline === null;
+  // o guia depende do vínculo: espera os dois para não trocar de passo na frente da pessoa
+  const areLinksLoaded = trainerLinks.isCurrentLinkLoaded && trainerLinks.arePendingLinksLoaded;
+  const isReady = data !== null && isCurrentProgramLoaded && (!isFirstAccess || areLinksLoaded);
+  const hasAnyFailed = hasFailed || (isFirstAccess && trainerLinks.hasCurrentLinkFailed);
   const firstName = user?.name.split(' ')[0] ?? '';
+
+  function retryEverything() {
+    void reloadWorkoutsAndProgram();
+    if (trainerLinks.hasCurrentLinkFailed) void trainerLinks.reloadCurrentLink();
+  }
 
   return (
     <>
@@ -82,15 +96,24 @@ export default function TodayPage() {
       <ConnectionStatus />
 
       <div className="space-y-3.5 p-4 pb-28">
-        {isReady && (
+        {isReady && isFirstAccess && (
+          <TraineeFirstSteps
+            username={user?.username ?? ''}
+            currentLink={trainerLinks.currentLink}
+            pendingLink={trainerLinks.pendingLinks[0]}
+            inviteElementId={INVITE_ELEMENT_ID}
+            onCheckWorkouts={reloadWorkoutsAndProgram}
+          />
+        )}
+        {isReady && !isFirstAccess && (
           <TodayContent
             data={data}
             programWithDeadline={programWithDeadline}
             onOpenAchievement={openAchievementOfCurrentProgram}
           />
         )}
-        {!isReady && hasFailed && <TodayHeroError onRetry={reloadWorkoutsAndProgram} />}
-        {!isReady && !hasFailed && <TodayHeroSkeleton />}
+        {!isReady && hasAnyFailed && <TodayHeroError onRetry={retryEverything} />}
+        {!isReady && !hasAnyFailed && <TodayHeroSkeleton />}
 
         {trainerLinks.feedback && (
           <div
@@ -111,16 +134,21 @@ export default function TodayPage() {
             </button>
           </div>
         )}
-        {trainerLinks.pendingLinks.map((link) => (
-          <TrainerInviteCard
-            key={link.id}
-            link={link}
-            isBusy={trainerLinks.busyLinkId === link.id}
-            onAccept={() => void trainerLinks.acceptLink(link)}
-            onReject={() => void trainerLinks.rejectLink(link)}
-          />
-        ))}
-        {trainerLinks.isCurrentLinkLoaded && (
+        {trainerLinks.pendingLinks.length > 0 && (
+          <div id={INVITE_ELEMENT_ID} className="space-y-3.5">
+            {trainerLinks.pendingLinks.map((link) => (
+              <TrainerInviteCard
+                key={link.id}
+                link={link}
+                isBusy={trainerLinks.busyLinkId === link.id}
+                onAccept={() => void trainerLinks.acceptLink(link)}
+                onReject={() => void trainerLinks.rejectLink(link)}
+              />
+            ))}
+          </div>
+        )}
+        {/* sem vínculo no primeiro acesso, o guia já mostra o apelido */}
+        {trainerLinks.isCurrentLinkLoaded && (trainerLinks.currentLink || !isFirstAccess) && (
           <CurrentTrainerCard
             currentLink={trainerLinks.currentLink}
             username={user?.username}

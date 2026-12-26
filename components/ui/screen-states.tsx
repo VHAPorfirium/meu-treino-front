@@ -11,8 +11,12 @@ import { NavIcon, type NavIconName } from './nav-icons';
 
 const ACTION_BASE_CLASS_NAME =
   'inline-flex min-h-[44px] items-center justify-center rounded-xl px-5 text-sm font-extrabold transition active:scale-95';
-const PRIMARY_ACTION_CLASS_NAME = `${ACTION_BASE_CLASS_NAME} bg-inverse text-on-inverse`;
-const QUIET_ACTION_CLASS_NAME = `${ACTION_BASE_CLASS_NAME} bg-chip text-ink`;
+const ACTION_CLASS_NAME_BY_TONE = {
+  /** A única ação que importa na tela agora. */
+  highlight: `${ACTION_BASE_CLASS_NAME} bg-brand text-white`,
+  primary: `${ACTION_BASE_CLASS_NAME} bg-inverse text-on-inverse`,
+  quiet: `${ACTION_BASE_CLASS_NAME} bg-chip text-ink`,
+};
 
 export type StateAction = { label: string } & ({ href: string } | { onClick: () => void });
 
@@ -138,18 +142,20 @@ function StateActions({
 }) {
   return (
     <div className={`mt-4 flex flex-wrap gap-2 ${isQuiet ? '' : 'justify-center'}`}>
-      <StateActionButton
-        action={action}
-        className={isQuiet ? QUIET_ACTION_CLASS_NAME : PRIMARY_ACTION_CLASS_NAME}
-      />
-      {secondaryAction && (
-        <StateActionButton action={secondaryAction} className={QUIET_ACTION_CLASS_NAME} />
-      )}
+      <StateActionButton action={action} tone={isQuiet ? 'quiet' : 'primary'} />
+      {secondaryAction && <StateActionButton action={secondaryAction} tone="quiet" />}
     </div>
   );
 }
 
-function StateActionButton({ action, className }: { action: StateAction; className: string }) {
+export function StateActionButton({
+  action,
+  tone,
+}: {
+  action: StateAction;
+  tone: keyof typeof ACTION_CLASS_NAME_BY_TONE;
+}) {
+  const className = ACTION_CLASS_NAME_BY_TONE[tone];
   if ('href' in action) {
     return (
       <Link href={action.href} className={className}>

@@ -2,9 +2,7 @@
 
 import { useState } from 'react';
 import type { TrainerTraineeLink } from '@/lib/types';
-import { copyText } from '@/lib/clipboard';
-
-const COPIED_FEEDBACK_IN_MILLISECONDS = 2000;
+import { useCopyWithFeedback } from '@/lib/hooks/use-copy-with-feedback';
 
 /** Personal atual do aluno ou, sem vínculo, o apelido para receber um convite. */
 export function CurrentTrainerCard({
@@ -100,14 +98,10 @@ function LinkedTrainer({
 }
 
 function OwnUsername({ username }: { username: string | undefined }) {
-  const [copyLabel, setCopyLabel] = useState('Copiar apelido');
-
-  async function copyUsername() {
-    if (!username) return;
-    const wasCopied = await copyText(`@${username}`);
-    setCopyLabel(wasCopied ? 'Copiado' : 'Copie manualmente');
-    setTimeout(() => setCopyLabel('Copiar apelido'), COPIED_FEEDBACK_IN_MILLISECONDS);
-  }
+  const { label: copyLabel, copy: copyUsername } = useCopyWithFeedback(
+    `@${username ?? ''}`,
+    'Copiar apelido',
+  );
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">

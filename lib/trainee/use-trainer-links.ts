@@ -32,6 +32,7 @@ function describePortedContent(acceptedLink: AcceptedLink): string {
 /** Vínculo do aluno com o personal: convites pendentes, vínculo atual e as ações sobre eles. */
 export function useTrainerLinks({ onLinkAccepted }: { onLinkAccepted: () => void }) {
   const [pendingLinks, setPendingLinks] = useState<TrainerTraineeLink[]>([]);
+  const [arePendingLinksLoaded, setArePendingLinksLoaded] = useState(false);
   const currentTrainer = useCurrentTrainer();
   const [busyLinkId, setBusyLinkId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<TrainerLinkFeedback | null>(null);
@@ -40,7 +41,8 @@ export function useTrainerLinks({ onLinkAccepted }: { onLinkAccepted: () => void
     linksApi
       .pending()
       .then(setPendingLinks)
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setArePendingLinksLoaded(true));
   }, []);
 
   useEffect(reloadPendingLinks, [reloadPendingLinks]);
@@ -106,8 +108,11 @@ export function useTrainerLinks({ onLinkAccepted }: { onLinkAccepted: () => void
 
   return {
     pendingLinks,
+    arePendingLinksLoaded,
     currentLink: currentTrainer.link,
     isCurrentLinkLoaded: currentTrainer.isLoaded,
+    hasCurrentLinkFailed: !currentTrainer.isLoaded && !currentTrainer.isLoading,
+    reloadCurrentLink: currentTrainer.reload,
     busyLinkId,
     feedback,
     dismissFeedback: () => setFeedback(null),
