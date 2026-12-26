@@ -2,20 +2,19 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import type { AdminOverview } from '@/lib/types';
+import type { AdminOverview, Role } from '@/lib/types';
 import { adminApi } from '@/lib/api/endpoints';
 import { limpar as limparCache } from '@/lib/api/cache-modulo';
 import { useAuth } from '@/lib/auth/auth-context';
-import {
-  buildAdminTabSearch,
-  parseAdminTab,
-  type AdminTab,
-} from '@/lib/admin/formatters';
+import { buildAdminTabSearch, parseAdminTab, type AdminTab } from '@/lib/admin/formatters';
 import { applyThemePreference, readInitialIsDark } from '@/lib/theme';
 import { AdminOverviewTab } from '@/components/admin/admin-overview-tab';
 import { AdminPerformanceTab } from '@/components/admin/admin-performance-tab';
 import { AdminAuditLogsTab } from '@/components/admin/admin-audit-logs-tab';
 import { AccountManagementPanel } from '@/components/accounts/account-management-panel';
+import { FirstStepsCard } from '@/components/onboarding/first-steps-card';
+import { buildAdminFirstSteps } from '@/lib/onboarding/first-steps';
+import { usePendingFirstSteps } from '@/lib/onboarding/use-pending-first-steps';
 import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
 import { AppLoading } from '@/components/layout/app-loading';
 import { ScrollableRow } from '@/components/navigation/scrollable-row';
@@ -48,6 +47,7 @@ function PlatformAdminPageContent() {
   const [auditIpFilter, setAuditIpFilter] = useState('');
   const [refreshSeq, setRefreshSeq] = useState(0);
   const [isDark, setIsDark] = useState(false);
+  const [roleToCreate, setRoleToCreate] = useState<Role | undefined>();
 
   const requestSeqRef = useRef(0);
   const hasOverviewRef = useRef(false);
@@ -119,6 +119,24 @@ function PlatformAdminPageContent() {
     setRefreshSeq((n) => n + 1);
     void fetchOverview(true);
   }
+
+  const accountCounts = overview?.academy.users.byRole;
+  const { pendingSteps } = usePendingFirstSteps(
+    user?.userId,
+    accountCounts
+      ? buildAdminFirstSteps({
+          personalCount: accountCounts.PERSONAL,
+          receptionCount: accountCounts.RECEPTION,
+          traineeCount: accountCounts.TRAINEE,
+          onCreateAccount: (role) => {
+            setRoleToCreate(role);
+            selectTab('accounts');
+          },
+        })
+      : null,
+  );
+  // sem personal e sem aluno todos os números seriam zero: fica só o guia
+  const isAcademyEmpty = accountCounts?.PERSONAL === 0 && accountCounts.TRAINEE === 0;
 
   const isOverviewNeeded = activeTab === 'overview' || activeTab === 'performance';
   const lastUpdatedLabel = overview
@@ -194,7 +212,10 @@ function PlatformAdminPageContent() {
                   type="button"
                   data-active={isActive}
                   aria-current={isActive ? 'page' : undefined}
-                  onClick={() => selectTab(tab.value)}
+                  onClick={() => {
+                    setRoleToCreate(undefined);
+                    selectTab(tab.value);
+                  }}
                   className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold transition active:scale-95 ${
                     isActive ? 'bg-brand text-white' : 'bg-white/10 text-on-inverse/90'
                   }`}
@@ -262,7 +283,10 @@ function PlatformAdminPageContent() {
         )}
         {isOverviewNeeded && loading && !overview && <LoadingState rowCount={5} />}
 
-        {activeTab === 'overview' && overview && (
+        {activeTab === 'overview' && pendingSteps && (
+          <FirstStepsCard title="Comece por aqui" steps={pendingSteps} />
+        )}
+        {activeTab === 'overview' && overview && !(pendingSteps && isAcademyEmpty) && (
           <AdminOverviewTab
             overview={overview}
             onInspectIp={handleInspectIp}
@@ -284,9 +308,7 @@ function PlatformAdminPageContent() {
 
         {activeTab === 'audit' && (
           <AdminAuditLogsTab
-            initialScope={
-              overview?.scope ?? (user?.isPlatformAdmin ? 'platform' : 'academy')
-            }
+            initialScope={overview?.scope ?? (user?.isPlatformAdmin ? 'platform' : 'academy')}
             initialIpFilter={auditIpFilter}
             refreshSignal={refreshSeq}
             onClearInitialIp={() => setAuditIpFilter('')}
@@ -298,6 +320,7 @@ function PlatformAdminPageContent() {
             mode="ADMIN"
             embedded
             refreshSignal={refreshSeq}
+            roleToCreate={roleToCreate}
             onAccountsChanged={() => void fetchOverview(true)}
           />
         )}

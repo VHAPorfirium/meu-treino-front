@@ -21,6 +21,9 @@ import { NavIcon } from '@/components/ui/nav-icons';
 import { CreateAccountForm } from './create-account-form';
 import { EditAccountForm } from './edit-account-form';
 import { ResetPasswordForm } from './reset-password-form';
+import { FirstStepsCard } from '@/components/onboarding/first-steps-card';
+import { buildReceptionFirstSteps } from '@/lib/onboarding/first-steps';
+import { usePendingFirstSteps } from '@/lib/onboarding/use-pending-first-steps';
 import { useAsyncData } from '@/lib/hooks/use-async-data';
 import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/screen-states';
 
@@ -81,6 +84,19 @@ export function AccountManagementPanel({
   const [switching, setSwitching] = useState(false);
 
   const isAdmin = mode === 'ADMIN';
+  const accountListRef = useRef<HTMLElement>(null);
+  const firstSteps = usePendingFirstSteps(
+    user?.userId,
+    isAdmin || isUnknown
+      ? null
+      : buildReceptionFirstSteps({
+          accounts,
+          onCreateTrainee: () => setIsCreating(true),
+          onSeeAccounts: () => accountListRef.current?.scrollIntoView({ behavior: 'smooth' }),
+        }),
+  );
+  // números e filtros de uma lista vazia só atrapalham o primeiro acesso
+  const showsListTools = isAdmin || firstSteps.hasFinished;
 
   const showError = useCallback((message: string | null) => {
     if (message) {
@@ -209,23 +225,25 @@ export function AccountManagementPanel({
       {headerExtra}
 
       {/* KPIs rápidos — sempre acompanham busca e filtros */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiCard
-          label="Contas visíveis"
-          value={formatCount(kpis.visible)}
-          sub={hasActiveFilter ? `de ${totalAll} no total` : undefined}
-        />
-        <KpiCard label="Ativas" value={formatCount(kpis.active)} tone="done" />
-        <KpiCard
-          label="Desativadas"
-          value={formatCount(kpis.inactive)}
-          tone={kpis.inactive > 0 ? 'skip' : undefined}
-        />
-        <KpiCard
-          label={isAdmin ? 'Personais ativos' : 'Alunos ativos'}
-          value={formatCount(isAdmin ? kpis.activePersonal : kpis.activeTrainee)}
-        />
-      </div>
+      {showsListTools && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <KpiCard
+            label="Contas visíveis"
+            value={formatCount(kpis.visible)}
+            sub={hasActiveFilter ? `de ${totalAll} no total` : undefined}
+          />
+          <KpiCard label="Ativas" value={formatCount(kpis.active)} tone="done" />
+          <KpiCard
+            label="Desativadas"
+            value={formatCount(kpis.inactive)}
+            tone={kpis.inactive > 0 ? 'skip' : undefined}
+          />
+          <KpiCard
+            label={isAdmin ? 'Personais ativos' : 'Alunos ativos'}
+            value={formatCount(isAdmin ? kpis.activePersonal : kpis.activeTrainee)}
+          />
+        </div>
+      )}
 
       {errorMessage && (
         <Notice tone="error" onDismiss={() => setErrorMessage(null)}>
@@ -275,69 +293,75 @@ export function AccountManagementPanel({
         />
       )}
 
+      {firstSteps.pendingSteps && !isCreating && (
+        <FirstStepsCard title="Comece por aqui" steps={firstSteps.pendingSteps} />
+      )}
+
       {/* Busca + filtros */}
-      <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <input
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Buscar por nome, @apelido ou final do CPF"
-            className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none"
-          />
+      {showsListTools && (
+        <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <input
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Buscar por nome, @apelido ou final do CPF"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { value: 'all', label: 'Todos' },
+                  { value: 'active', label: 'Ativos' },
+                  { value: 'inactive', label: 'Inativos' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setStatusFilter(opt.value)}
+                  className={`rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+                    statusFilter === opt.value
+                      ? 'bg-inverse text-on-inverse'
+                      : 'bg-chip text-muted hover:text-ink'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-extrabold text-muted hover:text-ink"
+                >
+                  Limpar
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                { value: 'all', label: 'Todos' },
-                { value: 'active', label: 'Ativos' },
-                { value: 'inactive', label: 'Inativos' },
-              ] as const
-            ).map((opt) => (
+            {roleFilterChoices.map((choice) => (
               <button
-                key={opt.value}
+                key={choice.value}
                 type="button"
-                onClick={() => setStatusFilter(opt.value)}
-                className={`rounded-xl px-3 py-2 text-xs font-extrabold transition ${
-                  statusFilter === opt.value
-                    ? 'bg-inverse text-on-inverse'
+                onClick={() => setRoleFilter(choice.value)}
+                className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+                  roleFilter === choice.value
+                    ? 'bg-brand text-white shadow-brand'
                     : 'bg-chip text-muted hover:text-ink'
                 }`}
               >
-                {opt.label}
+                {choice.label}
+                {isUnknown ? '' : ` (${choice.count})`}
               </button>
             ))}
-            {hasActiveFilter && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-extrabold text-muted hover:text-ink"
-              >
-                Limpar
-              </button>
-            )}
           </div>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {roleFilterChoices.map((choice) => (
-            <button
-              key={choice.value}
-              type="button"
-              onClick={() => setRoleFilter(choice.value)}
-              className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
-                roleFilter === choice.value
-                  ? 'bg-brand text-white shadow-brand'
-                  : 'bg-chip text-muted hover:text-ink'
-              }`}
-            >
-              {choice.label}
-              {isUnknown ? '' : ` (${choice.count})`}
-            </button>
-          ))}
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Lista de contas */}
-      <section className="scroll-mt-24 space-y-2.5">
+      <section ref={accountListRef} className="scroll-mt-24 space-y-2.5">
         {loadedAccounts.hasFailed && (
           <ErrorState
             title="Não deu para carregar os cadastros"
@@ -346,6 +370,7 @@ export function AccountManagementPanel({
         )}
         {isUnknown && !loadedAccounts.hasFailed && <LoadingState rowCount={5} />}
         {!isUnknown &&
+          showsListTools &&
           visibleAccounts.length === 0 &&
           (hasActiveFilter ? (
             <EmptyState
@@ -461,17 +486,20 @@ export function AccountManagementPanel({
               {isAdmin ? 'Contas & Sistema' : 'Recepção / Portaria'}
             </h1>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setErrorMessage(null);
-              dismissOneTimePassword();
-              setIsCreating((open) => !open);
-            }}
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
-          >
-            {isCreating ? 'Fechar formulário' : isAdmin ? 'Nova conta' : 'Novo aluno'}
-          </button>
+          {/* no primeiro acesso, quem chama para o cadastro é o guia */}
+          {(!firstSteps.pendingSteps || isCreating) && (
+            <button
+              type="button"
+              onClick={() => {
+                setErrorMessage(null);
+                dismissOneTimePassword();
+                setIsCreating((open) => !open);
+              }}
+              className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-brand transition active:scale-[0.99]"
+            >
+              {isCreating ? 'Fechar formulário' : isAdmin ? 'Nova conta' : 'Novo aluno'}
+            </button>
+          )}
         </div>
       </div>
 
