@@ -6,6 +6,10 @@ import type { AttentionItem, ProgressSummary, TrainingProgram } from '@/lib/type
 import { programsApi, usersApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { useAuth } from '@/lib/auth/auth-context';
 import { greetingForHour } from '@/lib/trainee/workout-history';
+import {
+  findCurrentWeekSessionsCount,
+  formatWeeklyGoal,
+} from '@/lib/trainee/weekly-goal';
 import { AttentionPanel } from '@/components/dashboard/attention-panel';
 import { ProgramsInProgressPanel } from '@/components/dashboard/programs-in-progress-panel';
 import { PageHead } from '@/components/dashboard/page-head';
@@ -89,11 +93,8 @@ export default function DashboardHome() {
   const recentNotes = data?.recentNotes ?? [];
   const loadProgression = data?.loadProgression ?? [];
 
-  const perWeek = useMemo(() => {
-    const w = data?.frequency?.byWeek ?? [];
-    if (!w.length) return '0';
-    return (w.reduce((a, x) => a + x.count, 0) / w.length).toFixed(1);
-  }, [data]);
+  const weeklyTarget = Math.max(1, Math.round(sessions.target / 4));
+  const currentWeekSessions = findCurrentWeekSessionsCount(data?.frequency?.byWeek);
 
   const loadPoints = useMemo(() => {
     const s = loadProgression.find((l) => l.exercise === exercise);
@@ -141,7 +142,7 @@ export default function DashboardHome() {
                 label="Frequência 30d"
                 value={sessions.last30days}
                 delta={sessions.delta}
-                hint={`sessões · meta ${sessions.target}`}
+                hint={`de ${sessions.target} no mês`}
               />
               <StatCard
                 label="Aderência"
@@ -180,7 +181,8 @@ export default function DashboardHome() {
                       Frequência · últimos 30 dias
                     </h2>
                     <span className="text-xs font-bold text-muted2">
-                      {data.frequency?.last30days ?? 0} sessões · {perWeek}/sem
+                      {data.frequency?.last30days ?? 0} sessões · Meta semanal:{' '}
+                      {formatWeeklyGoal(currentWeekSessions, weeklyTarget)}
                     </span>
                   </div>
                   <Heatmap cells={heatmap} />
@@ -200,7 +202,7 @@ export default function DashboardHome() {
                         <button
                           key={l.exercise}
                           onClick={() => setExercise(l.exercise)}
-                          className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold capitalize transition active:scale-95 ${
+                          className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
                             exercise === l.exercise
                               ? 'bg-brand text-white shadow-sm'
                               : 'bg-chip text-muted hover:text-ink'
@@ -239,7 +241,7 @@ export default function DashboardHome() {
                           return (
                             <div key={i} className="space-y-1.5">
                               <div className="flex items-center justify-between gap-2 text-sm">
-                                <span className="truncate font-semibold capitalize">
+                                <span className="truncate font-semibold">
                                   {r.name}
                                 </span>
                                 <span className={`shrink-0 text-xs font-extrabold ${fg}`}>
@@ -273,7 +275,7 @@ export default function DashboardHome() {
                           <p className="text-sm font-semibold leading-snug text-ink2">
                             “{n.text}”
                           </p>
-                          <p className="mt-1 text-xs capitalize text-muted2">
+                          <p className="mt-1 text-xs text-muted2">
                             {n.exercise} ·{' '}
                             {new Date(n.date).toLocaleDateString('pt-BR', {
                               day: '2-digit',

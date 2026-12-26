@@ -24,20 +24,25 @@ import {
   validateStrongPassword,
 } from '@/lib/auth/credentials';
 import { applyThemePreference, readInitialIsDark } from '@/lib/theme';
+import {
+  computeAccountFilterSummary,
+  type AccountRoleFilter,
+  type AccountStatusFilter,
+} from '@/lib/accounts/account-filters';
 import { TraineeAvatar } from '@/components/dashboard/trainee-avatar';
 import {
   OneTimePasswordBanner,
   useOneTimePassword,
 } from '@/components/ui/one-time-password-banner';
+import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
 
 type PanelMode = 'ADMIN' | 'RECEPTION';
-type StatusFilter = 'all' | 'active' | 'inactive';
 
-const ADMIN_ROLE_OPTIONS: { value: Role; label: string; icon: string }[] = [
-  { value: 'TRAINEE', label: 'Aluno', icon: '💪' },
-  { value: 'PERSONAL', label: 'Personal', icon: '🏋️' },
-  { value: 'RECEPTION', label: 'Portaria', icon: '🛎️' },
-  { value: 'ADMIN', label: 'Administrador', icon: '🛡️' },
+const ADMIN_ROLE_OPTIONS: { value: Role; label: string; icon: NavIconName }[] = [
+  { value: 'TRAINEE', label: 'Aluno', icon: 'catalog' },
+  { value: 'PERSONAL', label: 'Personal', icon: 'students' },
+  { value: 'RECEPTION', label: 'Portaria', icon: 'reception' },
+  { value: 'ADMIN', label: 'Administrador', icon: 'shield' },
 ];
 
 function roleBadgeStyle(role: Role): string {
@@ -75,8 +80,8 @@ export function AccountManagementPanel({
   const [accounts, setAccounts] = useState<UserSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchText, setSearchText] = useState('');
-  const [roleFilter, setRoleFilter] = useState<Role | 'ALL'>('ALL');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [roleFilter, setRoleFilter] = useState<AccountRoleFilter>('ALL');
+  const [statusFilter, setStatusFilter] = useState<AccountStatusFilter>('all');
   const [isCreating, setIsCreating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -167,54 +172,32 @@ export function AccountManagementPanel({
     onAccountsChanged?.();
   }
 
-  const counts = useMemo(() => {
-    const byRole: Record<Role, number> = {
-      ADMIN: 0,
-      RECEPTION: 0,
-      PERSONAL: 0,
-      TRAINEE: 0,
-    };
-    let activeCount = 0;
-    for (const acc of accounts) {
-      byRole[acc.role] += 1;
-      if (acc.active) activeCount += 1;
-    }
-    return {
-      total: accounts.length,
-      active: activeCount,
-      inactive: accounts.length - activeCount,
-      byRole,
-    };
-  }, [accounts]);
+  const filterSummary = useMemo(
+    () =>
+      computeAccountFilterSummary(accounts, {
+        searchText,
+        statusFilter,
+        roleFilter,
+      }),
+    [accounts, searchText, statusFilter, roleFilter],
+  );
 
-  const roleFilterChoices: { value: Role | 'ALL'; label: string; count: number }[] = isAdmin
+  const { visibleAccounts, hasActiveFilter, totalAll, roleCounts, kpis } =
+    filterSummary;
+
+  const roleFilterChoices: { value: AccountRoleFilter; label: string; count: number }[] = isAdmin
     ? [
-        { value: 'ALL', label: 'Todos', count: counts.total },
-        { value: 'TRAINEE', label: 'Alunos', count: counts.byRole.TRAINEE },
-        { value: 'PERSONAL', label: 'Personais', count: counts.byRole.PERSONAL },
-        { value: 'RECEPTION', label: 'Portaria', count: counts.byRole.RECEPTION },
-        { value: 'ADMIN', label: 'Admins', count: counts.byRole.ADMIN },
+        { value: 'ALL', label: 'Todos', count: roleCounts.ALL },
+        { value: 'TRAINEE', label: 'Alunos', count: roleCounts.TRAINEE },
+        { value: 'PERSONAL', label: 'Personais', count: roleCounts.PERSONAL },
+        { value: 'RECEPTION', label: 'Portaria', count: roleCounts.RECEPTION },
+        { value: 'ADMIN', label: 'Admins', count: roleCounts.ADMIN },
       ]
     : [
-        { value: 'ALL', label: 'Todos', count: counts.total },
-        { value: 'TRAINEE', label: 'Alunos', count: counts.byRole.TRAINEE },
-        { value: 'PERSONAL', label: 'Personais', count: counts.byRole.PERSONAL },
+        { value: 'ALL', label: 'Todos', count: roleCounts.ALL },
+        { value: 'TRAINEE', label: 'Alunos', count: roleCounts.TRAINEE },
+        { value: 'PERSONAL', label: 'Personais', count: roleCounts.PERSONAL },
       ];
-
-  const visibleAccounts = useMemo(() => {
-    const q = searchText.trim().toLocaleLowerCase('pt-BR');
-    return accounts.filter((acc) => {
-      if (roleFilter !== 'ALL' && acc.role !== roleFilter) return false;
-      if (statusFilter === 'active' && !acc.active) return false;
-      if (statusFilter === 'inactive' && acc.active) return false;
-      if (!q) return true;
-      return (
-        acc.name.toLocaleLowerCase('pt-BR').includes(q) ||
-        acc.username.toLocaleLowerCase('pt-BR').includes(q) ||
-        (acc.cpfMasked ?? '').includes(q)
-      );
-    });
-  }, [accounts, roleFilter, statusFilter, searchText]);
 
   const bodyContent = (
     <div className={embedded ? 'space-y-5' : 'mx-auto max-w-6xl space-y-5 p-4 pb-16 sm:p-6 md:p-8'}>
@@ -244,17 +227,22 @@ export function AccountManagementPanel({
 
       {headerExtra}
 
-      {/* KPIs rápidos */}
+      {/* KPIs rápidos — sempre acompanham busca e filtros */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiCard label="Contas visíveis" value={counts.total} />
-        <KpiCard label="Ativas" value={counts.active} tone="done" />
-        <KpiCard label="Desativadas" value={counts.inactive} tone={counts.inactive > 0 ? 'skip' : undefined} />
+        <KpiCard
+          label="Contas visíveis"
+          value={kpis.visible}
+          sub={hasActiveFilter ? `de ${totalAll} no total` : undefined}
+        />
+        <KpiCard label="Ativas" value={kpis.active} tone="done" />
+        <KpiCard
+          label="Desativadas"
+          value={kpis.inactive}
+          tone={kpis.inactive > 0 ? 'skip' : undefined}
+        />
         <KpiCard
           label={isAdmin ? 'Personais ativos' : 'Alunos ativos'}
-          value={
-            accounts.filter((a) => a.active && a.role === (isAdmin ? 'PERSONAL' : 'TRAINEE'))
-              .length
-          }
+          value={isAdmin ? kpis.activePersonal : kpis.activeTrainee}
         />
       </div>
 
@@ -322,7 +310,7 @@ export function AccountManagementPanel({
               placeholder="Buscar por nome, @apelido ou final do CPF"
               className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm font-semibold text-ink placeholder:text-muted2 focus:border-brand focus:outline-none"
             />
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {(
                 [
                   { value: 'all', label: 'Todos' },
@@ -343,6 +331,19 @@ export function AccountManagementPanel({
                   {opt.label}
                 </button>
               ))}
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchText('');
+                    setStatusFilter('all');
+                    setRoleFilter('ALL');
+                  }}
+                  className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-extrabold text-muted hover:text-ink"
+                >
+                  Limpar
+                </button>
+              )}
             </div>
           </div>
 
@@ -415,8 +416,9 @@ export function AccountManagementPanel({
             <span className="font-display text-lg font-extrabold tracking-[0.18em] text-brand">
               RITMO
             </span>
-            <span className="hidden rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-on-inverse sm:inline-block">
-              {isAdmin ? '🛡️ Administração' : '🛎️ Portaria'}
+            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-on-inverse sm:inline-flex">
+              <NavIcon name={isAdmin ? 'shield' : 'reception'} className="h-3.5 w-3.5" />
+              <span>{isAdmin ? 'Administração' : 'Portaria'}</span>
             </span>
           </div>
 
@@ -427,18 +429,19 @@ export function AccountManagementPanel({
                 type="button"
                 disabled={switching}
                 onClick={() => void handleSwitch(p.role)}
-                className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-on-inverse transition hover:bg-white/15 active:scale-95 disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-on-inverse transition hover:bg-white/15 active:scale-95 disabled:opacity-50"
               >
-                ⇄ {roleLabel(p.role)}
+                <NavIcon name="switch" className="h-3.5 w-3.5" />
+                <span>{roleLabel(p.role)}</span>
               </button>
             ))}
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm transition hover:bg-white/15 active:scale-90"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-on-inverse transition hover:bg-white/15 active:scale-90"
             >
-              {isDark ? '☀️' : '🌙'}
+              <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
             </button>
             <div className="hidden text-right sm:block">
               <p className="text-xs font-extrabold leading-tight">{user?.name}</p>
@@ -497,10 +500,12 @@ export function AccountManagementPanel({
 function KpiCard({
   label,
   value,
+  sub,
   tone,
 }: {
   label: string;
   value: number;
+  sub?: string;
   tone?: 'done' | 'skip';
 }) {
   const toneClass =
@@ -511,7 +516,10 @@ function KpiCard({
         : 'text-ink';
   return (
     <div className="rounded-2xl border border-line bg-card px-4 py-3.5">
-      <p className={`font-display text-2xl font-extrabold ${toneClass}`}>{value}</p>
+      <div className="flex items-baseline gap-1.5">
+        <p className={`font-display text-2xl font-extrabold ${toneClass}`}>{value}</p>
+        {sub && <span className="text-[11px] font-bold text-muted2">{sub}</span>}
+      </div>
       <p className="mt-0.5 text-xs font-bold text-muted2">{label}</p>
     </div>
   );
@@ -626,7 +634,7 @@ function CreateAccountForm({
                     : 'border-line bg-paper text-muted hover:text-ink'
                 }`}
               >
-                <span>{opt.icon}</span>
+                <NavIcon name={opt.icon} className="h-3.5 w-3.5" />
                 <span>{opt.label}</span>
               </button>
             ))}

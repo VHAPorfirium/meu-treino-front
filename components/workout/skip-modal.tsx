@@ -56,7 +56,7 @@ export function SkipModal({
               <h2 className="font-display text-[22px] font-extrabold leading-tight tracking-tight">
                 Pular exercício?
               </h2>
-              <p className="truncate text-xs font-semibold capitalize text-muted2">
+              <p className="truncate text-xs font-semibold text-muted2">
                 {exerciseName}
               </p>
             </div>

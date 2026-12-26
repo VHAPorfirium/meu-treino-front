@@ -185,7 +185,7 @@ function Row({
             ⋮⋮
           </button>
           <span className="w-5 shrink-0 text-center font-extrabold text-muted2">{item.order}</span>
-          <span className="min-w-0 flex-1 break-words font-semibold capitalize leading-snug text-ink2 sm:truncate">
+          <span className="min-w-0 flex-1 break-words font-semibold leading-snug text-ink2 sm:truncate">
             {nomeExercicio(item.exercise)}
           </span>
         </div>

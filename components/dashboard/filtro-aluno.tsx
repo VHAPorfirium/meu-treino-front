@@ -93,7 +93,7 @@ function Chip({
     <button
       onClick={onClick}
       aria-pressed={ativo}
-      className={`rounded-full px-3.5 py-1.5 text-xs font-bold capitalize transition active:scale-95 ${
+      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition active:scale-95 ${
         ativo ? 'bg-brand text-white shadow-sm' : 'bg-chip text-muted hover:text-ink'
       }`}
     >

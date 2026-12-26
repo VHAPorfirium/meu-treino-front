@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { StatusDoDia } from '@/lib/types';
 import { canStartWorkout } from '@/lib/workout/empty-workout-guard';
+import { formatWorkoutDisplayName } from '@/lib/trainee/weekly-goal';
 
 export interface RecommendedWorkout {
   id: string;
@@ -81,7 +82,9 @@ export function TodayWorkoutSummary({
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/90 text-2xl">🏋️</span>
       <span className="min-w-0">
         <span className="block text-xs font-bold opacity-85">{caption}</span>
-        <span className="block truncate text-base font-extrabold">{recommendedWorkout.name}</span>
+        <span className="block truncate text-base font-extrabold">
+          {formatWorkoutDisplayName(recommendedWorkout.name)}
+        </span>
         {recommendedWorkout.exerciseCountLabel && (
           <span className="block text-xs font-bold opacity-85">{recommendedWorkout.exerciseCountLabel}</span>
         )}
@@ -102,7 +105,7 @@ export function RecommendedWorkoutCard({
 }) {
   return (
     <div className="rounded-3xl bg-inverse p-4 text-on-inverse">
-      <p className="text-[11px] font-extrabold uppercase tracking-wider text-on-inverse-muted">
+      <p className="text-xs font-extrabold text-on-inverse-muted">
         {programName ? `🔁 ${programName} · ` : ''}Recomendado para {weekdayLabel}
       </p>
       <div className="mt-2.5">

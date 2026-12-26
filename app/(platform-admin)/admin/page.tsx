@@ -1,33 +1,42 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { AdminOverview } from '@/lib/types';
 import { adminApi } from '@/lib/api/endpoints';
 import { limpar as limparCache } from '@/lib/api/cache-modulo';
 import { ApiError } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/auth-context';
+import {
+  buildAdminTabSearch,
+  parseAdminTab,
+  type AdminTab,
+} from '@/lib/admin/formatters';
 import { applyThemePreference, readInitialIsDark } from '@/lib/theme';
 import { AdminOverviewTab } from '@/components/admin/admin-overview-tab';
 import { AdminPerformanceTab } from '@/components/admin/admin-performance-tab';
 import { AdminAuditLogsTab } from '@/components/admin/admin-audit-logs-tab';
 import { AccountManagementPanel } from '@/components/accounts/account-management-panel';
+import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
 
-type AdminTab = 'overview' | 'performance' | 'audit' | 'accounts';
-
-const TABS: { value: AdminTab; label: string; icon: string }[] = [
-  { value: 'overview', label: 'Visão Geral', icon: '📊' },
-  { value: 'performance', label: 'Performance', icon: '⚡' },
-  { value: 'audit', label: 'Auditoria', icon: '🛡️' },
-  { value: 'accounts', label: 'Contas & Equipe', icon: '👥' },
+const TABS: { value: AdminTab; label: string; icon: NavIconName }[] = [
+  { value: 'overview', label: 'Visão Geral', icon: 'overview' },
+  { value: 'performance', label: 'Performance', icon: 'performance' },
+  { value: 'audit', label: 'Auditoria', icon: 'audit' },
+  { value: 'accounts', label: 'Contas & Equipe', icon: 'accounts' },
 ];
 
 function isSafeHttpUrl(url: string | null | undefined): url is string {
   return Boolean(url && /^https?:\/\//i.test(url));
 }
 
-export default function PlatformAdminPage() {
+function PlatformAdminPageContent() {
   const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const activeTab: AdminTab = parseAdminTab(searchParams.get('tab'));
+
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [windowMinutes, setWindowMinutes] = useState(1440);
   const [loading, setLoading] = useState(true);
@@ -44,6 +53,14 @@ export default function PlatformAdminPage() {
   useEffect(() => {
     setIsDark(readInitialIsDark());
   }, []);
+
+  const selectTab = useCallback(
+    (nextTab: AdminTab) => {
+      const nextSearch = buildAdminTabSearch(searchParams.toString(), nextTab);
+      router.replace(`${pathname}${nextSearch}`, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
 
   const fetchOverview = useCallback(
     async (silent = false) => {
@@ -94,7 +111,7 @@ export default function PlatformAdminPage() {
 
   function handleInspectIp(ip: string) {
     setAuditIpFilter(ip);
-    setActiveTab('audit');
+    selectTab('audit');
   }
 
   function handleManualRefresh() {
@@ -126,8 +143,9 @@ export default function PlatformAdminPage() {
             <span className="font-display text-lg font-extrabold tracking-[0.18em] text-brand">
               RITMO
             </span>
-            <span className="hidden rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-on-inverse sm:inline-block">
-              🛡️ Administração
+            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-on-inverse sm:inline-flex">
+              <NavIcon name="shield" className="h-3.5 w-3.5" />
+              <span>Administração</span>
             </span>
           </div>
 
@@ -146,9 +164,9 @@ export default function PlatformAdminPage() {
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm transition hover:bg-white/15 active:scale-90"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-on-inverse transition hover:bg-white/15 active:scale-90"
             >
-              {isDark ? '☀️' : '🌙'}
+              <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
             </button>
             <div className="hidden text-right sm:block">
               <p className="text-xs font-extrabold leading-tight">{user?.name}</p>
@@ -189,7 +207,7 @@ export default function PlatformAdminPage() {
                 onClick={() => setAutoRefresh((v) => !v)}
                 className={`rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
                   autoRefresh
-                    ? 'border-done bg-done-bg text-done'
+                    ? 'border-done bg-done-bg text-done-ink'
                     : 'border-line bg-card text-muted hover:text-ink'
                 }`}
               >
@@ -216,14 +234,16 @@ export default function PlatformAdminPage() {
                 <button
                   key={tab.value}
                   type="button"
-                  onClick={() => setActiveTab(tab.value)}
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => selectTab(tab.value)}
                   className={`flex shrink-0 items-center gap-1.5 border-b-[2.5px] py-3 text-sm font-extrabold transition ${
                     selected
                       ? 'border-brand text-ink'
                       : 'border-transparent text-muted2 hover:text-ink'
                   }`}
                 >
-                  <span>{tab.icon}</span>
+                  <NavIcon name={tab.icon} className="h-4 w-4" />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -289,5 +309,19 @@ export default function PlatformAdminPage() {
         )}
       </main>
     </div>
+  );
+}
+
+export default function PlatformAdminPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-sand text-sm font-semibold text-muted2">
+          Carregando painel administrativo…
+        </div>
+      }
+    >
+      <PlatformAdminPageContent />
+    </Suspense>
   );
 }

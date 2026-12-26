@@ -105,7 +105,7 @@ export function AddToWorkoutModal({
         <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-5">
           <div className="min-w-0">
             <p className="text-xs font-extrabold uppercase tracking-wide text-muted2">Adicionar a um treino</p>
-            <h2 className="truncate font-display text-[20px] font-extrabold capitalize">{nomeExercicio(exercise)}</h2>
+            <h2 className="truncate font-display text-[20px] font-extrabold">{nomeExercicio(exercise)}</h2>
           </div>
           <button onClick={onClose} className="shrink-0 rounded-full bg-chip px-3 py-1.5 text-xs font-bold text-muted">
             Fechar

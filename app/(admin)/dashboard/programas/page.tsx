@@ -15,6 +15,7 @@ import { ProgramForm } from '@/components/dashboard/program-form';
 import { ProgramDetailPanel } from '@/components/dashboard/program-detail-panel';
 import type { SelectableChipOption } from '@/components/dashboard/selectable-chip-list';
 import { ProgramTypeBadge } from '@/components/programs/program-type-badge';
+import { formatWorkoutDisplayName } from '@/lib/trainee/weekly-goal';
 
 function describeErrorMessage(error: unknown, fallbackMessage: string) {
   return error instanceof ApiError ? error.message : fallbackMessage;
@@ -39,17 +40,17 @@ export default function ProgramasPage() {
     setWorkoutOptions(
       workouts.map((workout) => {
         const exerciseCount = workout._count?.exercises ?? 0;
-        const baseLabel = workout.program
-          ? `${workout.name} (${workout.program.name})`
-          : workout.name;
+        const cleanName = formatWorkoutDisplayName(workout.name);
         return {
           id: workout.id,
-          label: exerciseCount === 0 ? `${baseLabel} · sem exercícios` : baseLabel,
+          label: exerciseCount === 0 ? `${cleanName} · sem exercícios` : cleanName,
           exerciseCount,
           hint:
             exerciseCount === 0
               ? 'Adicione pelo menos um exercício antes de aplicar este treino a alunos.'
-              : undefined,
+              : workout.program
+                ? `Atualmente no programa ${workout.program.name}`
+                : undefined,
         };
       }),
     );

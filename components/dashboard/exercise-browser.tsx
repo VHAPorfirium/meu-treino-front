@@ -223,7 +223,7 @@ export function ExerciseBrowser({
             setEquipment(e.target.value);
             setPage(1);
           }}
-          className="max-w-full rounded-full border border-line2 bg-card px-3 py-1.5 text-xs font-bold capitalize text-ink"
+          className="max-w-full rounded-full border border-line2 bg-card px-3 py-1.5 text-xs font-bold text-ink"
           aria-label="Filtrar por equipamento"
         >
           <option value="">Todos os equipamentos</option>

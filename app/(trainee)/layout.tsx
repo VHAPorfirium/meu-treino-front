@@ -4,13 +4,19 @@ import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { RequireRole } from '@/lib/auth/require-role';
 import { BottomNav } from '@/components/layout/bottom-nav';
+import type { NavIconName } from '@/components/ui/nav-icons';
 
-const TRAINEE_NAVIGATION_ITEMS = [
-  { href: '/treino', label: 'Hoje', icon: '🏋️' },
-  { href: '/treino/meus', label: 'Treinos', icon: '📋', alsoActiveFor: ['/treino/historico'] },
-  { href: '/treino/conquistas', label: 'Conquistas', icon: '🏆' },
-  { href: '/treino/recados', label: 'Recados', icon: '📝' },
-  { href: '/treino/fotos', label: 'Fotos', icon: '📷' },
+const TRAINEE_NAVIGATION_ITEMS: {
+  href: string;
+  label: string;
+  icon: NavIconName;
+  alsoActiveFor?: string[];
+}[] = [
+  { href: '/treino', label: 'Hoje', icon: 'today' },
+  { href: '/treino/meus', label: 'Treinos', icon: 'workouts', alsoActiveFor: ['/treino/historico'] },
+  { href: '/treino/conquistas', label: 'Conquistas', icon: 'achievements' },
+  { href: '/treino/recados', label: 'Recados', icon: 'notes' },
+  { href: '/treino/fotos', label: 'Fotos', icon: 'photos' },
 ];
 
 export default function TraineeLayout({ children }: { children: ReactNode }) {

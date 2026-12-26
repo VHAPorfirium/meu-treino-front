@@ -1,5 +1,34 @@
 import type { AdminAccessLogItem, AdminAuditScope } from '../types';
 
+export type AdminTab = 'overview' | 'performance' | 'audit' | 'accounts';
+
+export const ADMIN_TABS: readonly AdminTab[] = [
+  'overview',
+  'performance',
+  'audit',
+  'accounts',
+];
+
+const ADMIN_TAB_SET = new Set<string>(ADMIN_TABS);
+
+export function parseAdminTab(raw: string | null | undefined): AdminTab {
+  const normalized = raw?.trim().toLowerCase();
+  if (normalized && ADMIN_TAB_SET.has(normalized)) {
+    return normalized as AdminTab;
+  }
+  return 'overview';
+}
+
+export function buildAdminTabSearch(
+  currentSearch: string,
+  tab: AdminTab,
+): string {
+  const params = new URLSearchParams(currentSearch);
+  params.set('tab', tab);
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
+
 export type EventTone = 'done' | 'brand' | 'skip' | 'neutral';
 
 export interface AccessEventMeta {

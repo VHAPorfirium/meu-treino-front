@@ -306,7 +306,7 @@ function HistoryEntryCard({
         <div className="space-y-1.5 border-t border-line px-3 py-2.5">
           {historyEntry.exerciseLogs.map((exerciseLog) => (
             <div key={exerciseLog.id} className="flex items-center justify-between gap-2 text-sm">
-              <span className="min-w-0 flex-1 truncate capitalize text-ink2">
+              <span className="min-w-0 flex-1 truncate text-ink2">
                 {exerciseLog.status === 'REPLACED' && exerciseLog.actualExercise
                   ? `${nomeExercicio(exerciseLog.workoutExercise.exercise)} → ${nomeExercicio(exerciseLog.actualExercise)}`
                   : nomeExercicio(exerciseLog.workoutExercise.exercise)}
@@ -323,7 +323,7 @@ function HistoryEntryCard({
             .filter((exerciseLog) => exerciseLog.note)
             .map((exerciseLog) => (
               <p key={`note-${exerciseLog.id}`} className="border-l-[3px] border-skip pl-3 text-xs text-muted">
-                “{exerciseLog.note}” — <span className="capitalize">{nomeExercicio(exerciseLog.workoutExercise.exercise)}</span>
+                “{exerciseLog.note}” — <span>{nomeExercicio(exerciseLog.workoutExercise.exercise)}</span>
               </p>
             ))}
         </div>

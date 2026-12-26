@@ -1,29 +1,33 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth/auth-context';
 import { roleLabel } from '@/lib/auth/storage';
 import { applyThemePreference, readInitialIsDark } from '@/lib/theme';
+import { NavIcon, type NavIconName } from '@/components/ui/nav-icons';
 
 /** Menu agrupado do Personal: o dia a dia, a montagem dos treinos e o acompanhamento. */
-const NAVIGATION_GROUPS = [
-  { title: 'Hoje', links: [{ href: '/dashboard', label: 'Dashboard', icon: '📊' }] },
+const NAVIGATION_GROUPS: {
+  title: string;
+  links: { href: string; label: string; icon: NavIconName }[];
+}[] = [
+  { title: 'Hoje', links: [{ href: '/dashboard', label: 'Dashboard', icon: 'dashboard' }] },
   {
     title: 'Programação',
     links: [
-      { href: '/dashboard/treinos', label: 'Treinos', icon: '📋' },
-      { href: '/dashboard/programas', label: 'Programas', icon: '🎯' },
-      { href: '/dashboard/exercicios', label: 'Catálogo', icon: '💪' },
+      { href: '/dashboard/treinos', label: 'Treinos', icon: 'workouts' },
+      { href: '/dashboard/programas', label: 'Programas', icon: 'programs' },
+      { href: '/dashboard/exercicios', label: 'Catálogo', icon: 'catalog' },
     ],
   },
   {
     title: 'Acompanhamento',
     links: [
-      { href: '/dashboard/alunos', label: 'Alunos', icon: '🧑‍🤝‍🧑' },
-      { href: '/dashboard/historico', label: 'Histórico', icon: '🗓️' },
-      { href: '/dashboard/evolucao', label: 'Evolução', icon: '📈' },
+      { href: '/dashboard/alunos', label: 'Alunos', icon: 'students' },
+      { href: '/dashboard/historico', label: 'Histórico', icon: 'history' },
+      { href: '/dashboard/evolucao', label: 'Evolução', icon: 'evolution' },
     ],
   },
 ];
@@ -41,10 +45,55 @@ export function Sidebar() {
   const [isDark, setIsDark] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
+  const mobileNavRef = useRef<HTMLElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   useEffect(() => {
     setIsDark(readInitialIsDark());
   }, []);
+
+  const updateScrollIndicators = useCallback(() => {
+    const el = mobileNavRef.current;
+    if (!el) return;
+    const maxScrollLeft = el.scrollWidth - el.clientWidth;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(maxScrollLeft - el.scrollLeft > 4);
+  }, []);
+
+  useEffect(() => {
+    const el = mobileNavRef.current;
+    if (!el) return;
+    const frameId = window.requestAnimationFrame(updateScrollIndicators);
+    el.addEventListener('scroll', updateScrollIndicators, { passive: true });
+    window.addEventListener('resize', updateScrollIndicators);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      el.removeEventListener('scroll', updateScrollIndicators);
+      window.removeEventListener('resize', updateScrollIndicators);
+    };
+  }, [updateScrollIndicators]);
+
+  useEffect(() => {
+    const el = mobileNavRef.current;
+    if (!el) return;
+    const activeLink = el.querySelector<HTMLElement>('[data-active="true"]');
+    if (activeLink && typeof activeLink.scrollIntoView === 'function') {
+      activeLink.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+    const frameId = window.requestAnimationFrame(updateScrollIndicators);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [pathname, updateScrollIndicators]);
+
+  function scrollMobileNav(direction: 'left' | 'right') {
+    const el = mobileNavRef.current;
+    if (!el) return;
+    const delta = Math.max(160, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({
+      left: direction === 'right' ? delta : -delta,
+      behavior: 'smooth',
+    });
+  }
 
   function toggleTheme() {
     const willBeDark = !isDark;
@@ -80,14 +129,14 @@ export function Sidebar() {
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label="Alternar modo escuro"
+            aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
             title="Alternar modo claro / escuro"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-sm transition active:scale-90"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-on-inverse transition hover:bg-white/15 active:scale-90"
           >
-            {isDark ? '☀️' : '🌙'}
+            <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
           </button>
         </div>
-        <nav className="flex flex-col gap-1">
+        <nav aria-label="Navegação principal do personal" className="flex flex-col gap-1">
           {NAVIGATION_GROUPS.map((navigationGroup) => (
             <div key={navigationGroup.title} className="mb-2 flex flex-col gap-1">
               <p className="mx-3.5 mb-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-on-inverse-muted">
@@ -99,12 +148,15 @@ export function Sidebar() {
                   <Link
                     key={n.href}
                     href={n.href}
+                    aria-current={active ? 'page' : undefined}
                     className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-bold transition ${
-                      active ? 'bg-brand text-white' : 'text-on-inverse/80 hover:bg-white/5'
+                      active
+                        ? 'bg-brand text-white'
+                        : 'text-on-inverse/90 hover:bg-white/10 hover:text-on-inverse'
                     }`}
                   >
-                    <span className="opacity-90">{n.icon}</span>
-                    {n.label}
+                    <NavIcon name={n.icon} className="h-4 w-4" />
+                    <span>{n.label}</span>
                   </Link>
                 );
               })}
@@ -137,7 +189,7 @@ export function Sidebar() {
               onClick={() => void handleSwitch(p.role)}
               className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-extrabold text-on-inverse transition hover:bg-white/15 disabled:opacity-50"
             >
-              <span>⇄</span>
+              <NavIcon name="switch" className="h-3.5 w-3.5" />
               <span>Modo {roleLabel(p.role)}</span>
             </button>
           ))}
@@ -176,19 +228,20 @@ export function Sidebar() {
                 type="button"
                 disabled={switching}
                 onClick={() => void handleSwitch(p.role)}
-                className="shrink-0 rounded-full bg-white/10 px-2.5 py-1.5 text-xs font-bold text-on-inverse transition active:scale-95 disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 py-1.5 text-xs font-bold text-on-inverse transition active:scale-95 disabled:opacity-50"
               >
-                ⇄ {roleLabel(p.role)}
+                <NavIcon name="switch" className="h-3.5 w-3.5" />
+                <span>{roleLabel(p.role)}</span>
               </button>
             ))}
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label="Alternar modo escuro"
+              aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
               title="Alternar modo claro / escuro"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-sm transition active:scale-90"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-on-inverse transition active:scale-90"
             >
-              {isDark ? '☀️' : '🌙'}
+              <NavIcon name={isDark ? 'sun' : 'moon'} className="h-4 w-4" />
             </button>
             <button
               type="button"
@@ -216,25 +269,57 @@ export function Sidebar() {
           </div>
         )}
 
-        <nav
-          aria-label="Navegação do painel"
-          className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5"
-        >
-          {NAV.map((n) => {
-            const active = isActive(pathname, n.href);
-            return (
-              <Link
-                key={n.href}
-                href={n.href}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold transition active:scale-95 ${
-                  active ? 'bg-brand text-white' : 'bg-white/10 text-on-inverse/80'
-                }`}
+        <div className="relative flex items-center">
+          {canScrollLeft && (
+            <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-inverse via-inverse/90 to-transparent pr-4">
+              <button
+                type="button"
+                onClick={() => scrollMobileNav('left')}
+                aria-label="Ver opções anteriores do menu"
+                className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-on-inverse shadow-sm transition active:scale-90"
               >
-                {n.label}
-              </Link>
-            );
-          })}
-        </nav>
+                <NavIcon name="chevron-left" className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          <nav
+            ref={mobileNavRef}
+            aria-label="Navegação do painel"
+            className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 pr-6"
+          >
+            {NAV.map((n) => {
+              const active = isActive(pathname, n.href);
+              return (
+                <Link
+                  key={n.href}
+                  href={n.href}
+                  data-active={active ? 'true' : undefined}
+                  aria-current={active ? 'page' : undefined}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+                    active ? 'bg-brand text-white' : 'bg-white/10 text-on-inverse/90'
+                  }`}
+                >
+                  <NavIcon name={n.icon} className="h-3.5 w-3.5" />
+                  <span>{n.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          {canScrollRight && (
+            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-inverse via-inverse/90 to-transparent pl-4">
+              <button
+                type="button"
+                onClick={() => scrollMobileNav('right')}
+                aria-label="Ver mais opções do menu"
+                className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-on-inverse shadow-sm transition active:scale-90"
+              >
+                <NavIcon name="chevron-right" className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
       </header>
     </>
   );

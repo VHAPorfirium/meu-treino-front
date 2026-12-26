@@ -1,15 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { buildAccessLogsQueryString } from '../api/endpoints';
 import {
+  buildAdminTabSearch,
   describeAccessEvent,
   formatAuditLogForDisplay,
   formatLatencyMs,
   formatShortBrDay,
   formatUptime,
+  parseAdminTab,
   resolvePeriodFromIso,
 } from './formatters';
 
 describe('admin formatters & query builder', () => {
+  it('resolve e serializa a aba do admin na URL mantendo parâmetros existentes', () => {
+    expect(parseAdminTab('audit')).toBe('audit');
+    expect(parseAdminTab(' ACCOUNTS ')).toBe('accounts');
+    expect(parseAdminTab('performance')).toBe('performance');
+    expect(parseAdminTab('invalida')).toBe('overview');
+    expect(parseAdminTab(null)).toBe('overview');
+
+    expect(buildAdminTabSearch('', 'audit')).toBe('?tab=audit');
+    expect(buildAdminTabSearch('?tab=overview&foo=1', 'accounts')).toBe(
+      '?tab=accounts&foo=1',
+    );
+  });
+
   it('formata uptime de forma legível para segundos, minutos, horas e dias', () => {
     expect(formatUptime(42)).toBe('42s');
     expect(formatUptime(125)).toBe('2m 5s');
