@@ -10,6 +10,7 @@ import {
   shortWeekdayLabel,
   toLocalDayKey,
 } from '@/lib/trainee/workout-history';
+import { describeDay } from '@/lib/trainee/schedule';
 import { AppHeader } from '@/components/layout/app-header';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { SectionTitle } from '@/components/trainee/section-title';
@@ -315,6 +316,11 @@ function HistoryEntryCard({
           <span className="block truncate text-xs font-bold text-muted2">
             {historyEntry.completed ? summaryParts.join(' · ') : 'Em aberto'}
           </span>
+          {historyEntry.rescheduledFromDayKey && (
+            <span className="block text-xs font-bold text-muted2">
+              Remarcado de {describeDay(historyEntry.rescheduledFromDayKey)}
+            </span>
+          )}
         </span>
         <Pill tone={!historyEntry.completed ? 'neutral' : skippedCount || inProgressCount ? 'skip' : 'done'}>
           {performedCount}/{historyEntry.exerciseLogs.length}

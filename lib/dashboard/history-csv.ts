@@ -1,4 +1,5 @@
 import type { HistoryEntry } from '@/lib/types';
+import { parseDayKey } from '@/lib/trainee/schedule';
 
 /**
  * Escapa um valor para CSV (aspas, ponto e vírgula, quebras de linha) e
@@ -17,7 +18,7 @@ function escapeCsvValue(value: string | number): string {
  * abrir com acentos e colunas certas sem precisar importar.
  */
 export function buildHistoryCsv(historyEntries: HistoryEntry[]): string {
-  const headerRow = ['Data', 'Hora', 'Aluno', 'Treino', 'Programa', 'Feitos', 'Pulados', 'Trocados', 'Status'];
+  const headerRow = ['Data', 'Hora', 'Aluno', 'Treino', 'Programa', 'Feitos', 'Pulados', 'Trocados', 'Status', 'Remarcado de'];
   const dataRows = historyEntries.map((historyEntry) => {
     const entryDate = new Date(historyEntry.date);
     return [
@@ -30,6 +31,9 @@ export function buildHistoryCsv(historyEntries: HistoryEntry[]): string {
       historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'SKIPPED').length,
       historyEntry.exerciseLogs.filter((exerciseLog) => exerciseLog.status === 'REPLACED').length,
       historyEntry.completed ? 'Concluído' : 'Em andamento',
+      historyEntry.rescheduledFromDayKey
+        ? parseDayKey(historyEntry.rescheduledFromDayKey).toLocaleDateString('pt-BR')
+        : '',
     ];
   });
   return '﻿' + [headerRow, ...dataRows].map((row) => row.map(escapeCsvValue).join(';')).join('\r\n');
