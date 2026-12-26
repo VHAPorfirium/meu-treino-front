@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import type { CurrentProgram, HistoryEntry, Workout } from '@/lib/types';
-import { programsApi, workoutLogsApi, workoutsApi } from '@/lib/api/endpoints';
+import type { CurrentProgram, HistoryEntry, Reschedule, Workout } from '@/lib/types';
+import { programsApi, reschedulesApi, workoutLogsApi, workoutsApi } from '@/lib/api/endpoints';
 import { useAsyncData } from '@/lib/hooks/use-async-data';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
 import {
@@ -11,6 +11,7 @@ import {
   shortWeekdayLabel,
   workoutLetter,
 } from '@/lib/trainee/workout-history';
+import { describeWorkoutDay, listOpenReschedules } from '@/lib/trainee/schedule';
 import { findOngoingWorkout } from '@/lib/trainee/ongoing-workout';
 import { AppHeader } from '@/components/layout/app-header';
 import { OngoingWorkoutCard } from '@/components/trainee/ongoing-workout-card';
@@ -26,16 +27,18 @@ interface AssignedWorkouts {
   workouts: Workout[];
   historyEntries: HistoryEntry[];
   currentProgram: CurrentProgram | null;
+  reschedules: Reschedule[];
 }
 
 /** Tudo de uma vez: a lista não se reorganiza quando o programa ou o histórico chega depois. */
 async function loadAssignedWorkouts(): Promise<AssignedWorkouts> {
-  const [workouts, historyEntries, currentProgram] = await Promise.all([
+  const [workouts, historyEntries, currentProgram, reschedules] = await Promise.all([
     workoutsApi.mine(),
     workoutLogsApi.myHistory().catch(() => []),
     programsApi.current().catch(() => null),
+    reschedulesApi.mine().catch(() => []),
   ]);
-  return { workouts, historyEntries, currentProgram };
+  return { workouts, historyEntries, currentProgram, reschedules };
 }
 
 /** Aba "Treinos": os do programa (com o progresso no topo) e os avulsos separados. */
@@ -68,7 +71,12 @@ export default function TreinosDoAlunoPage() {
   );
 }
 
-function WorkoutSections({ workouts, historyEntries, currentProgram }: AssignedWorkouts) {
+function WorkoutSections({
+  workouts,
+  historyEntries,
+  currentProgram,
+  reschedules,
+}: AssignedWorkouts) {
   if (workouts.length === 0) {
     return (
       <EmptyState icon="workouts" title="Você ainda não tem treino">
@@ -79,6 +87,7 @@ function WorkoutSections({ workouts, historyEntries, currentProgram }: AssignedW
 
   const lastCompletionByWorkoutId = findLastCompletionByWorkoutId(historyEntries);
   const ongoingWorkout = findOngoingWorkout(historyEntries, workouts);
+  const openReschedules = listOpenReschedules(reschedules, historyEntries);
   const programWorkoutIds = new Set(currentProgram?.program.workouts.map((workout) => workout.id) ?? []);
   const programWorkouts = workouts.filter((workout) => programWorkoutIds.has(workout.id));
   const otherWorkouts = workouts.filter((workout) => !programWorkoutIds.has(workout.id));
@@ -88,12 +97,13 @@ function WorkoutSections({ workouts, historyEntries, currentProgram }: AssignedW
     if (workout._count?.exercises === 0) return <Pill tone="skip">Sem exercícios</Pill>;
     if (!workout.active) return <Pill>Inativo</Pill>;
     if (workout.id === ongoingWorkout?.id) return <Pill tone="gold">Em andamento</Pill>;
+    const isRescheduled = openReschedules.some(({ workoutId }) => workoutId === workout.id);
+    if (isRescheduled) return <Pill>{describeWorkoutDay(workout, openReschedules)}</Pill>;
     const lastCompletion = lastCompletionByWorkoutId.get(workout.id);
     if (lastCompletion && Date.now() - lastCompletion.getTime() < MILLISECONDS_PER_WEEK) {
       return <Pill tone="done">Feito {shortWeekdayLabel(lastCompletion.getDay()).toLowerCase()}</Pill>;
     }
-    if (workout.dayOfWeek !== null) return <Pill>{shortWeekdayLabel(workout.dayOfWeek)}</Pill>;
-    return <Pill>Livre</Pill>;
+    return <Pill>{describeWorkoutDay(workout, openReschedules) ?? 'Livre'}</Pill>;
   }
 
   function renderWorkoutList(listedWorkouts: Workout[], firstLetterIndex: number) {
