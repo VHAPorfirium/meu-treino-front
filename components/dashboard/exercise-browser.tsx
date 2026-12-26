@@ -48,12 +48,18 @@ export function ExerciseBrowser({
   selecao,
   cardActions,
   onlyTheseExercises,
+  onlyOwn = false,
+  reloadKey = 0,
 }: {
   selecao?: SelecaoMultipla;
   /** Ações extras embaixo de cada card do catálogo (favoritar, adicionar a um treino). */
   cardActions?: (exercise: Exercise) => ReactNode;
   /** Quando vem preenchido, mostra só estes exercícios (ex.: favoritos), sem paginação. */
   onlyTheseExercises?: Exercise[] | null;
+  /** Quando true (PERSONAL), exibe apenas exercícios próprios criados pelo personal. */
+  onlyOwn?: boolean;
+  /** Incrementar após criar um exercício próprio força recarga imediata do catálogo. */
+  reloadKey?: number;
 }) {
   const [groups, setGroups] = useState<MuscleGroup[]>([]);
   const [equipments, setEquipments] = useState<EquipamentoOpcao[]>([]);
@@ -75,11 +81,11 @@ export function ExerciseBrowser({
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
-  // chips de grupo + lista de equipamentos (uma vez)
+  // chips de grupo + lista de equipamentos (recarrega quando novo exercício é criado)
   useEffect(() => {
     muscleGroupsApi.list().then(setGroups).catch((e) => setError(errorMessage(e)));
     exercisesApi.equipment().then(setEquipments).catch(() => {});
-  }, [attempt]);
+  }, [attempt, reloadKey]);
 
   const isShowingFixedList = Array.isArray(onlyTheseExercises);
 
@@ -91,6 +97,10 @@ export function ExerciseBrowser({
     }, 350);
     return () => clearTimeout(t);
   }, [search]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [onlyOwn]);
 
   useEffect(() => {
     if (isShowingFixedList) {
@@ -105,6 +115,7 @@ export function ExerciseBrowser({
         muscleGroup: group || undefined,
         equipment: equipment || undefined,
         search: debounced || undefined,
+        onlyOwn: onlyOwn || undefined,
         page,
         pageSize,
       })
@@ -123,7 +134,7 @@ export function ExerciseBrowser({
     return () => {
       cancelado = true;
     };
-  }, [group, equipment, debounced, page, pageSize, attempt, isShowingFixedList]);
+  }, [group, equipment, debounced, onlyOwn, page, pageSize, attempt, reloadKey, isShowingFixedList]);
 
   const chips = useMemo(
     () => [{ id: '', name: '', displayName: 'Todos', exerciseCount: 0 }, ...groups],
@@ -318,8 +329,13 @@ export function ExerciseBrowser({
                     className="flex min-w-0 flex-1 items-center gap-3 text-left"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-extrabold capitalize">
-                        {nomeExercicio(ex)}
+                      <p className="flex items-center gap-1.5 truncate text-sm font-extrabold capitalize">
+                        <span className="truncate">{nomeExercicio(ex)}</span>
+                        {ex.createdById && (
+                          <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-[10px] font-extrabold normal-case text-brand-ink">
+                            Próprio
+                          </span>
+                        )}
                       </p>
                       <p className="text-xs font-semibold capitalize text-muted2">
                         {musculoExercicio(ex)} · {equipamentoExercicio(ex)}
@@ -418,8 +434,13 @@ export function ExerciseBrowser({
                   <div className="h-28" style={{ background: STRIPE }} />
                 )}
                 <div className="px-3 pt-3">
-                  <p className="truncate text-[13px] font-extrabold capitalize leading-tight">
-                    {nomeExercicio(ex)}
+                  <p className="flex items-center gap-1.5 truncate text-[13px] font-extrabold capitalize leading-tight">
+                    <span className="truncate">{nomeExercicio(ex)}</span>
+                    {ex.createdById && (
+                      <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-[10px] font-extrabold normal-case text-brand-ink">
+                        Próprio
+                      </span>
+                    )}
                   </p>
                   <p className="mt-1 truncate text-[11px] font-semibold capitalize text-muted2">
                     {musculoExercicio(ex)} · {equipamentoExercicio(ex)}

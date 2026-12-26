@@ -79,7 +79,7 @@ export const usersApi = {
     api.get<{ username: string }>(
       `/users/suggest-username?name=${encodeURIComponent(name)}`,
     ),
-  /** ADMIN | RECEPTION — cadastra usuário com CPF validado, senha forte e username automático. */
+  /** ADMIN | RECEPTION | PERSONAL — cadastra usuário com CPF validado, senha forte e username automático. */
   createUser: async (payload: {
     name: string;
     cpf: string;
@@ -105,6 +105,17 @@ export const usersApi = {
     limpar('users:');
     return created;
   },
+  /** ADMIN | RECEPTION | PERSONAL — importa alunos em lote via CSV (`nome;cpf;apelido?;senha?`). */
+  importCsv: async (csv: string) => {
+    const result = await api.post<import('../types').ImportTraineesCsvResult>(
+      '/users/import-csv',
+      { csv },
+    );
+    limpar('users:');
+    return result;
+  },
+  /** ADMIN | RECEPTION | PERSONAL — exporta alunos do escopo do ator em CSV. */
+  exportCsv: () => api.downloadFile('/users/export', 'ritmo-alunos.csv'),
   update: async (
     id: string,
     payload: { name?: string; username?: string; cpf?: string },
@@ -160,6 +171,7 @@ export const exercisesApi = {
       muscleGroup?: string;
       equipment?: string;
       search?: string;
+      onlyOwn?: boolean;
       page?: number;
       pageSize?: number;
     } = {},
@@ -168,10 +180,23 @@ export const exercisesApi = {
     if (params.muscleGroup) q.set('muscleGroup', params.muscleGroup);
     if (params.equipment) q.set('equipment', params.equipment);
     if (params.search) q.set('search', params.search);
+    if (params.onlyOwn) q.set('onlyOwn', 'true');
     if (params.page) q.set('page', String(params.page));
     if (params.pageSize) q.set('pageSize', String(params.pageSize));
     const qs = q.toString();
     return api.get<PaginatedExercises>(`/exercises${qs ? `?${qs}` : ''}`);
+  },
+  /** PERSONAL | ADMIN — cria exercício próprio no catálogo do personal. */
+  create: async (payload: {
+    name: string;
+    muscleGroupId: string;
+    target: string;
+    equipment?: string;
+    instructions?: string;
+  }) => {
+    const created = await api.post<Exercise>('/exercises', payload);
+    limpar('ex:equip');
+    return created;
   },
   /**
    * Equipamentos distintos do catálogo (alimenta o filtro) — cacheado no módulo.
@@ -310,8 +335,10 @@ export const workoutLogsApi = {
 export const notesApi = {
   mine: () => api.get<{ items: TrainerNote[]; unread: number }>('/notes/mine'),
   markRead: (id: string) => api.patch<TrainerNote>(`/notes/${id}/read`),
-  // admin
+  // personal
   send: (toId: string, text: string) => api.post<TrainerNote>('/notes', { toId, text }),
+  broadcast: (payload: { text: string; toIds?: string[] }) =>
+    api.post<import('../types').BroadcastNoteResult>('/notes/broadcast', payload),
   forUser: (userId: string) => api.get<TrainerNote[]>(`/notes/user/${userId}`),
 };
 

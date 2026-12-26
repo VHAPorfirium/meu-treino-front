@@ -102,6 +102,32 @@ export interface Exercise {
   instructions: string | null;
   instructionsEn?: string | null;
   attribution?: string | null;
+  createdById?: string | null;
+}
+
+export interface ImportedTraineeEntry {
+  line: number;
+  user: UserSummary;
+  temporaryPassword: string;
+}
+
+export interface ImportedTraineeError {
+  line: number;
+  name?: string;
+  reason: string;
+}
+
+export interface ImportTraineesCsvResult {
+  totalRows: number;
+  createdCount: number;
+  errorCount: number;
+  created: ImportedTraineeEntry[];
+  errors: ImportedTraineeError[];
+}
+
+export interface BroadcastNoteResult {
+  sentCount: number;
+  recipientIds: string[];
 }
 
 export interface AlternativeExercise {
