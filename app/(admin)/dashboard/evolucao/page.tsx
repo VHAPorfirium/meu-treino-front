@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { usersApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { PageHead } from '@/components/dashboard/page-head';
 import { FiltroAluno, useNomeAluno } from '@/components/dashboard/filtro-aluno';
@@ -13,6 +14,7 @@ import { useAsyncData } from '@/lib/hooks/use-async-data';
 import { useQueryState } from '@/lib/navigation/use-query-state';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/screen-states';
 import { AppLoading } from '@/components/layout/app-loading';
+import { traineeProfileHref } from '@/lib/navigation/dashboard-links';
 
 function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString('pt-BR', {
@@ -85,6 +87,16 @@ function EvolucaoContent() {
     <>
       <PageHead
         eyebrow="Acompanhamento"
+        actions={
+          nomeAluno && (
+            <Link
+              href={traineeProfileHref(alunoId)}
+              className="inline-flex min-h-[44px] items-center rounded-xl bg-chip px-4 text-sm font-extrabold text-ink"
+            >
+              Abrir ficha completa
+            </Link>
+          )
+        }
         title={nomeAluno ? `Evolução de ${nomeAluno.split(' ')[0]}` : 'Evolução'}
       />
       <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6 md:p-8">
@@ -152,7 +164,11 @@ function EvolucaoContent() {
             <div className="grid min-w-0 gap-5 lg:grid-cols-2">
               <Panel title="Mais trocados">
                 {data.mostReplaced.length === 0 ? (
-                  <EmptyState title="Nenhuma troca" isInline>
+                  <EmptyState
+                    title="Nenhuma troca"
+                    action={{ label: 'Ver treinos', href: '/dashboard/treinos' }}
+                    isInline
+                  >
                     Exercícios que os alunos substituem aparecem aqui.
                   </EmptyState>
                 ) : (
@@ -176,7 +192,11 @@ function EvolucaoContent() {
 
               <Panel title="Mais pulados">
                 {data.mostSkipped.length === 0 ? (
-                  <EmptyState title="Nenhum exercício pulado" isInline>
+                  <EmptyState
+                    title="Nenhum exercício pulado"
+                    action={{ label: 'Ver treinos', href: '/dashboard/treinos' }}
+                    isInline
+                  >
                     Exercícios que os alunos pulam aparecem aqui.
                   </EmptyState>
                 ) : (

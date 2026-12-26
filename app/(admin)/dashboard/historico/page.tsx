@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import type { HistoryEntry, UserSummary } from '@/lib/types';
 import { usersApi, workoutLogsApi } from '@/lib/api/endpoints';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
@@ -10,6 +11,7 @@ import { formatWorkoutDisplayName } from '@/lib/trainee/weekly-goal';
 import { PageHead } from '@/components/dashboard/page-head';
 import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/screen-states';
 import { NavIcon } from '@/components/ui/nav-icons';
+import { newWorkoutHref, traineeProfileHref } from '@/lib/navigation/dashboard-links';
 
 type PeriodFilter = '7' | '30' | '90' | 'all';
 type StatusFilter = 'all' | 'completed' | 'open';
@@ -135,7 +137,15 @@ export default function AdminHistoricoPage() {
 
   const emptyState =
     historyEntries?.length === 0 ? (
-      <EmptyState icon="history" title="Nenhuma sessão ainda">
+      <EmptyState
+        icon="history"
+        title="Nenhuma sessão ainda"
+        action={
+          registeredTrainees.length > 0
+            ? { label: 'Enviar um treino', href: newWorkoutHref() }
+            : { label: 'Cadastrar ou convidar aluno', href: '/dashboard/alunos' }
+        }
+      >
         Os treinos que seus alunos começarem aparecem aqui.
       </EmptyState>
     ) : (
@@ -248,9 +258,12 @@ export default function AdminHistoricoPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="break-words text-sm font-extrabold text-ink">
+                          <Link
+                            href={traineeProfileHref(historyEntry.user.id)}
+                            className="block break-words text-sm font-extrabold text-ink"
+                          >
                             {historyEntry.user.name}
-                          </p>
+                          </Link>
                           <p className="mt-0.5 text-xs font-bold text-muted2">
                             {formatDateTime(historyEntry.date)}
                           </p>
@@ -333,7 +346,14 @@ export default function AdminHistoricoPage() {
                     return (
                       <tr key={historyEntry.id} className="border-t border-line font-bold">
                         <td className="whitespace-nowrap px-4 py-3">{formatDateTime(historyEntry.date)}</td>
-                        <td className="px-4 py-3">{historyEntry.user.name}</td>
+                        <td className="px-4 py-3">
+                          <Link
+                            href={traineeProfileHref(historyEntry.user.id)}
+                            className="hover:underline"
+                          >
+                            {historyEntry.user.name}
+                          </Link>
+                        </td>
                         <td className="px-4 py-3">{formatWorkoutDisplayName(historyEntry.workout.name)}</td>
                         <td className="px-4 py-3">
                           {workoutProgram ? (

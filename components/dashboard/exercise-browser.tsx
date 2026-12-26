@@ -57,6 +57,7 @@ export function ExerciseBrowser({
   onlyTheseExercises,
   onlyOwn = false,
   reloadKey = 0,
+  emptyState,
 }: {
   selecao?: SelecaoMultipla;
   /** Ações extras embaixo de cada card do catálogo (favoritar, adicionar a um treino). */
@@ -67,6 +68,8 @@ export function ExerciseBrowser({
   onlyOwn?: boolean;
   /** Incrementar após criar um exercício próprio força recarga imediata do catálogo. */
   reloadKey?: number;
+  /** O que mostrar quando não há exercício nenhum, mesmo sem filtro. */
+  emptyState?: ReactNode;
 }) {
   const isShowingFixedList = Array.isArray(onlyTheseExercises);
 
@@ -467,11 +470,16 @@ export function ExerciseBrowser({
           </div>
         ))}
 
-      {viewState === 'empty' && (
+      {viewState === 'empty' && !temFiltro && emptyState}
+      {viewState === 'empty' && (temFiltro || !emptyState) && (
         <EmptyState
           icon="search"
           title="Nenhum exercício encontrado"
-          action={temFiltro ? { label: 'Limpar filtros', onClick: clearFilters } : undefined}
+          action={
+            temFiltro
+              ? { label: 'Limpar filtros', onClick: clearFilters }
+              : { label: 'Buscar de novo', onClick: () => setAttempt((n) => n + 1) }
+          }
         >
           {temFiltro
             ? 'Tente outro nome, músculo ou aparelho.'

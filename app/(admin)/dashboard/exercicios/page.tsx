@@ -123,6 +123,18 @@ export default function ExerciciosPage() {
             onlyTheseExercises={isShowingOnlyFavorites ? favoriteExercises : null}
             onlyOwn={isShowingOnlyOwn}
             reloadKey={reloadKey}
+            emptyState={
+              isShowingOnlyOwn && (
+                <EmptyState
+                  icon="catalog"
+                  title="Você ainda não criou exercícios"
+                  action={{ label: 'Novo exercício', onClick: () => setIsCreatingExercise(true) }}
+                  secondaryAction={{ label: 'Ver o catálogo', onClick: () => setFilterMode('all') }}
+                >
+                  Crie os que não existem no catálogo. Só você e seus alunos veem.
+                </EmptyState>
+              )
+            }
             cardActions={(exercise) => {
               const isFavorite = favoriteExerciseIds.has(exercise.id);
               return (
