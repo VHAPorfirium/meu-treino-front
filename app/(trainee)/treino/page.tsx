@@ -17,6 +17,7 @@ import {
 import { ApiError } from '@/lib/api/client';
 import { copyText } from '@/lib/clipboard';
 import { useAuth } from '@/lib/auth/auth-context';
+import { wireAutoFlush } from '@/lib/offline/queue';
 import { useCurrentProgram } from '@/lib/programs/use-current-program';
 import { PROGRAM_TYPE_RULES } from '@/lib/programs/program-type-rules';
 import {
@@ -29,6 +30,7 @@ import {
   shortWeekdayLabel,
   workoutLetter,
 } from '@/lib/trainee/workout-history';
+import { findOngoingWorkout } from '@/lib/trainee/ongoing-workout';
 import { AppHeader } from '@/components/layout/app-header';
 import { ConnectionStatus } from '@/components/layout/connection-status';
 import { PwaInstallBanner } from '@/components/layout/pwa-install-banner';
@@ -38,6 +40,7 @@ import { WeekStrip } from '@/components/trainee/week-strip';
 import { SectionTitle } from '@/components/trainee/section-title';
 import { Pill, WorkoutListItem } from '@/components/trainee/workout-list-item';
 import { WorkoutTile } from '@/components/trainee/workout-tile';
+import { OngoingWorkoutCard } from '@/components/trainee/ongoing-workout-card';
 import { ProgramHeroCard } from '@/components/trainee/program-hero-card';
 import {
   type RecommendedWorkout,
@@ -117,6 +120,8 @@ export default function TraineeHomePage() {
   }, []);
 
   useEffect(() => {
+    // marcações feitas sem rede sobem ao abrir o app, não só ao voltar para a sessão
+    wireAutoFlush();
     reloadWorkoutsAndProgram();
     reloadLinks();
   }, [reloadWorkoutsAndProgram, reloadLinks]);
@@ -222,6 +227,11 @@ export default function TraineeHomePage() {
     [historyEntries],
   );
 
+  const ongoingWorkout = useMemo(
+    () => findOngoingWorkout(historyEntries, assignedWorkouts ?? []),
+    [historyEntries, assignedWorkouts],
+  );
+
   const activeWorkouts = (assignedWorkouts ?? []).filter((workout) => workout.active);
   const programWorkoutIds = new Set(currentProgram?.program.workouts.map((workout) => workout.id) ?? []);
   const isInProgramWithDeadline = Boolean(currentProgram?.hasDeadline);
@@ -252,7 +262,7 @@ export default function TraineeHomePage() {
           name: firstCandidate.name,
           exerciseCountLabel: describeExerciseCount(firstCandidate),
           exerciseCount: firstCandidate._count?.exercises,
-          status: 'nao_iniciado',
+          status: firstCandidate.id === ongoingWorkout?.id ? 'em_andamento' : 'nao_iniciado',
         }
       : null;
   }
@@ -267,6 +277,7 @@ export default function TraineeHomePage() {
     if (typeof workout._count?.exercises === 'number' && workout._count.exercises === 0) {
       return <Pill tone="skip">Sem exercícios</Pill>;
     }
+    if (workout.id === ongoingWorkout?.id) return <Pill tone="gold">Em andamento</Pill>;
     if (workout.id === recommendedWorkoutId) return <Pill tone="brand">Hoje</Pill>;
     const lastCompletion = lastCompletionByWorkoutId.get(workout.id);
     const daysSinceLastCompletion = lastCompletion
@@ -351,6 +362,8 @@ export default function TraineeHomePage() {
           </Link>
         )}
 
+        {ongoingWorkout && <OngoingWorkoutCard ongoingWorkout={ongoingWorkout} />}
+
         <WeekStrip completedDayKeys={completedDayKeys} />
 
         {errorMessage && (
@@ -420,7 +433,9 @@ export default function TraineeHomePage() {
             recommendedWorkout={buildRecommendedWorkout(activeWorkouts)}
             programName={currentProgram?.program.name ?? null}
             activeWorkouts={activeWorkouts}
+            ongoingWorkoutId={ongoingWorkout?.id}
             describeLastCompletionOf={(workoutId) => {
+              if (workoutId === ongoingWorkout?.id) return 'Em andamento';
               const lastCompletion = lastCompletionByWorkoutId.get(workoutId);
               return lastCompletion ? `Último: ${describeLastCompletion(lastCompletion)}` : 'Nunca feito';
             }}
@@ -566,17 +581,20 @@ function ContinuousContent({
   recommendedWorkout,
   programName,
   activeWorkouts,
+  ongoingWorkoutId,
   describeLastCompletionOf,
 }: {
   recommendedWorkout: RecommendedWorkout | null;
   programName: string | null;
   activeWorkouts: Workout[];
+  /** O treino em andamento já tem o card próprio no topo: não repete o recomendado. */
+  ongoingWorkoutId: string | undefined;
   describeLastCompletionOf: (workoutId: string) => string;
 }) {
   const otherWorkouts = activeWorkouts.filter((workout) => workout.id !== recommendedWorkout?.id);
   return (
     <>
-      {recommendedWorkout && (
+      {recommendedWorkout && recommendedWorkout.id !== ongoingWorkoutId && (
         <RecommendedWorkoutCard
           recommendedWorkout={recommendedWorkout}
           programName={programName}

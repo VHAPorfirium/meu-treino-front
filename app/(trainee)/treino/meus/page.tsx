@@ -13,7 +13,9 @@ import {
   shortWeekdayLabel,
   workoutLetter,
 } from '@/lib/trainee/workout-history';
+import { findOngoingWorkout } from '@/lib/trainee/ongoing-workout';
 import { AppHeader } from '@/components/layout/app-header';
+import { OngoingWorkoutCard } from '@/components/trainee/ongoing-workout-card';
 import { SectionTitle } from '@/components/trainee/section-title';
 import { Pill, WorkoutListItem } from '@/components/trainee/workout-list-item';
 import { NavIcon } from '@/components/ui/nav-icons';
@@ -39,6 +41,11 @@ export default function TreinosDoAlunoPage() {
     [historyEntries],
   );
 
+  const ongoingWorkout = useMemo(
+    () => findOngoingWorkout(historyEntries, assignedWorkouts ?? []),
+    [historyEntries, assignedWorkouts],
+  );
+
   const programWorkoutIds = new Set(currentProgram?.program.workouts.map((workout) => workout.id) ?? []);
   const programWorkouts = (assignedWorkouts ?? []).filter((workout) => programWorkoutIds.has(workout.id));
   const otherWorkouts = (assignedWorkouts ?? []).filter((workout) => !programWorkoutIds.has(workout.id));
@@ -49,6 +56,7 @@ export default function TreinosDoAlunoPage() {
       return <Pill tone="skip">Sem exercícios</Pill>;
     }
     if (!workout.active) return <Pill>Inativo</Pill>;
+    if (workout.id === ongoingWorkout?.id) return <Pill tone="gold">Em andamento</Pill>;
     const lastCompletion = lastCompletionByWorkoutId.get(workout.id);
     if (lastCompletion && Date.now() - lastCompletion.getTime() < 7 * 24 * 60 * 60 * 1000) {
       return <Pill tone="done">✓ {shortWeekdayLabel(lastCompletion.getDay())}</Pill>;
@@ -65,6 +73,8 @@ export default function TreinosDoAlunoPage() {
           <p className="py-10 text-center text-muted2">Carregando…</p>
         )}
         {errorMessage && <p className="py-10 text-center text-brand-ink">{errorMessage}</p>}
+
+        {ongoingWorkout && <OngoingWorkoutCard ongoingWorkout={ongoingWorkout} />}
 
         {currentProgram && programTypeRule && programWorkouts.length > 0 && (
           <section>
