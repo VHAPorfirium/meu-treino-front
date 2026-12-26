@@ -15,7 +15,7 @@ export function FilterChip({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-full px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+      className={`min-h-[40px] rounded-full px-3.5 text-[13px] font-bold transition active:scale-95 ${
         active ? 'bg-brand text-white shadow-sm' : 'bg-chip text-muted hover:text-ink'
       }`}
     >

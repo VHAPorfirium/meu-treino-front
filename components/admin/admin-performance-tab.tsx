@@ -7,6 +7,7 @@ import type {
   RouteMetricSummary,
 } from '@/lib/types';
 import { formatLatencyMs, formatUptime } from '@/lib/admin/formatters';
+import { FilterChip } from '@/components/dashboard/filter-chip';
 
 const WINDOW_CHOICES: { value: number; label: string }[] = [
   { value: 60, label: 'Última 1h' },
@@ -114,18 +115,12 @@ export function AdminPerformanceTab({
           </div>
           <div className="flex gap-1.5">
             {WINDOW_CHOICES.map((opt) => (
-              <button
+              <FilterChip
                 key={opt.value}
-                type="button"
+                active={windowMinutes === opt.value}
                 onClick={() => onChangeWindow(opt.value)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
-                  windowMinutes === opt.value
-                    ? 'bg-inverse text-on-inverse'
-                    : 'bg-chip text-muted hover:text-ink'
-                }`}
-              >
-                {opt.label}
-              </button>
+                label={opt.label}
+              />
             ))}
           </div>
         </div>

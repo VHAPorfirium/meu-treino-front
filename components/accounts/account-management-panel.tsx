@@ -12,6 +12,7 @@ import {
   type AccountRoleFilter,
   type AccountStatusFilter,
 } from '@/lib/accounts/account-filters';
+import { FilterChip } from '@/components/dashboard/filter-chip';
 import { TraineeAvatar } from '@/components/dashboard/trainee-avatar';
 import {
   OneTimePasswordBanner,
@@ -315,18 +316,12 @@ export function AccountManagementPanel({
                   { value: 'inactive', label: 'Inativos' },
                 ] as const
               ).map((opt) => (
-                <button
+                <FilterChip
                   key={opt.value}
-                  type="button"
+                  active={statusFilter === opt.value}
                   onClick={() => setStatusFilter(opt.value)}
-                  className={`rounded-xl px-3 py-2 text-xs font-extrabold transition ${
-                    statusFilter === opt.value
-                      ? 'bg-inverse text-on-inverse'
-                      : 'bg-chip text-muted hover:text-ink'
-                  }`}
-                >
-                  {opt.label}
-                </button>
+                  label={opt.label}
+                />
               ))}
               {hasActiveFilter && (
                 <button
@@ -342,19 +337,12 @@ export function AccountManagementPanel({
 
           <div className="flex flex-wrap gap-1.5">
             {roleFilterChoices.map((choice) => (
-              <button
+              <FilterChip
                 key={choice.value}
-                type="button"
+                active={roleFilter === choice.value}
                 onClick={() => setRoleFilter(choice.value)}
-                className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
-                  roleFilter === choice.value
-                    ? 'bg-brand text-white shadow-brand'
-                    : 'bg-chip text-muted hover:text-ink'
-                }`}
-              >
-                {choice.label}
-                {isUnknown ? '' : ` (${choice.count})`}
-              </button>
+                label={isUnknown ? choice.label : `${choice.label} (${choice.count})`}
+              />
             ))}
           </div>
         </section>

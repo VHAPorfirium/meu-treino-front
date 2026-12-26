@@ -21,6 +21,7 @@ import {
   normalizeExerciseSearch,
 } from '@/lib/exercicios/busca';
 import { GifModal } from './gif-modal';
+import { FilterChip } from '@/components/dashboard/filter-chip';
 import { exercisesApi, muscleGroupsApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/screen-states';
@@ -213,18 +214,15 @@ export function ExerciseBrowser({
       {/* grupos musculares */}
       <div className="mb-2 flex flex-wrap gap-2">
         {chips.map((g) => (
-          <button
+          <FilterChip
             key={g.id || 'all'}
+            active={group === g.name}
             onClick={() => {
               setGroup(g.name);
               setPage(1);
             }}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition active:scale-95 ${
-              group === g.name ? 'bg-brand text-white shadow-sm' : 'bg-chip text-muted hover:text-ink'
-            }`}
-          >
-            {g.displayName}
-          </button>
+            label={g.displayName}
+          />
         ))}
       </div>
 

@@ -12,6 +12,7 @@ import {
 } from '@/lib/programs/program-type-rules';
 import { TraineeAvatar } from '@/components/dashboard/trainee-avatar';
 import { PageHead } from '@/components/dashboard/page-head';
+import { FilterChip } from '@/components/dashboard/filter-chip';
 import { ProgramForm } from '@/components/dashboard/program-form';
 import { ProgramDetailPanel } from '@/components/dashboard/program-detail-panel';
 import type { SelectableChipOption } from '@/components/dashboard/selectable-chip-list';
@@ -174,19 +175,12 @@ function ProgramasContent() {
                   : programs.filter((program) => program.type === filterValue).length;
               if (filterValue !== 'ALL' && filterCount === 0) return null;
               return (
-                <button
+                <FilterChip
                   key={filterValue}
-                  type="button"
+                  active={typeFilter === filterValue}
                   onClick={() => setTypeFilter(filterValue)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
-                    typeFilter === filterValue
-                      ? 'bg-brand text-white shadow-brand'
-                      : 'bg-chip text-muted'
-                  }`}
-                >
-                  {filterValue === 'ALL' ? 'Todos' : PROGRAM_TYPE_RULES[filterValue].label} (
-                  {filterCount})
-                </button>
+                  label={`${filterValue === 'ALL' ? 'Todos' : PROGRAM_TYPE_RULES[filterValue].label} (${filterCount})`}
+                />
               );
             })}
           </div>

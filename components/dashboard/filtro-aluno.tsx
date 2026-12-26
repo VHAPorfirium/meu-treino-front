@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { UserSummary } from '@/lib/types';
 import { usersApi } from '@/lib/api/endpoints';
+import { FilterChip } from './filter-chip';
 
 /**
  * Filtro por aluno das telas de acompanhamento (dashboard e evolução).
@@ -35,11 +36,11 @@ export function FiltroAluno({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <Chip ativo={value === ''} onClick={() => onChange('')} label="Todos os alunos" />
+        <FilterChip active={value === ''} onClick={() => onChange('')} label="Todos os alunos" />
         {alunos.map((a) => (
-          <Chip
+          <FilterChip
             key={a.id}
-            ativo={value === a.id}
+            active={value === a.id}
             onClick={() => onChange(a.id)}
             label={a.name.split(' ')[0]}
           />
@@ -77,26 +78,4 @@ export function useNomeAluno(userId: string): string | null {
   }, [userId]);
 
   return nome;
-}
-
-function Chip({
-  ativo,
-  onClick,
-  label,
-}: {
-  ativo: boolean;
-  onClick: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={ativo}
-      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition active:scale-95 ${
-        ativo ? 'bg-brand text-white shadow-sm' : 'bg-chip text-muted hover:text-ink'
-      }`}
-    >
-      {label}
-    </button>
-  );
 }

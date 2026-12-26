@@ -11,6 +11,7 @@ import {
   resolvePeriodFromIso,
   type EventTone,
 } from '@/lib/admin/formatters';
+import { FilterChip } from '@/components/dashboard/filter-chip';
 import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/screen-states';
 
 type PeriodKey = '24h' | '7d' | '30d' | 'all';
@@ -257,21 +258,15 @@ export function AdminAuditLogsTab({
                 { value: 'all', label: 'Tudo (90d)' },
               ] as const
             ).map((opt) => (
-              <button
+              <FilterChip
                 key={opt.value}
-                type="button"
+                active={period === opt.value}
                 onClick={() => {
                   setPeriod(opt.value);
                   setOffset(0);
                 }}
-                className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${
-                  period === opt.value
-                    ? 'bg-brand text-white shadow-brand'
-                    : 'bg-chip text-muted hover:text-ink'
-                }`}
-              >
-                {opt.label}
-              </button>
+                label={opt.label}
+              />
             ))}
           </div>
 
