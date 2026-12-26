@@ -1,6 +1,11 @@
 import type { TrainerTraineeLink, UserSummary, Workout } from '@/lib/types';
 import type { StateAction } from '@/components/ui/screen-states';
-import { newWorkoutHref, workoutHref } from '@/lib/navigation/dashboard-links';
+import {
+  inviteTraineeHref,
+  newTraineeHref,
+  newWorkoutHref,
+  workoutHref,
+} from '@/lib/navigation/dashboard-links';
 
 export interface FirstStep {
   title: string;
@@ -97,8 +102,8 @@ export function buildPersonalFirstSteps({
         ? `Convite enviado para ${invitedName}. Falta aceitar no app.`
         : 'Cadastre alguém novo ou convide quem já usa o app.',
       isDone: traineeCount > 0,
-      action: { label: 'Cadastrar aluno', href: '/dashboard/alunos?novo=aluno' },
-      secondaryAction: { label: 'Convidar pelo apelido', href: '/dashboard/alunos?novo=convite' },
+      action: { label: 'Cadastrar aluno', href: newTraineeHref },
+      secondaryAction: { label: 'Convidar pelo apelido', href: inviteTraineeHref },
     },
     {
       title: 'Montar um treino',

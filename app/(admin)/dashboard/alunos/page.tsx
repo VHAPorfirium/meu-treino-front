@@ -39,7 +39,11 @@ const PERSONAL_CREATABLE_ROLES: Role[] = ['TRAINEE'];
 type ActivePortfolioPanel = 'none' | 'create' | 'link' | 'import' | 'broadcast';
 
 /** Painel que já abre pronto quando outra tela pede (`?novo=aluno`). */
-const PANEL_BY_REQUEST: Record<string, ActivePortfolioPanel> = { aluno: 'create', convite: 'link' };
+const PANEL_BY_REQUEST: Record<string, ActivePortfolioPanel> = {
+  aluno: 'create',
+  convite: 'link',
+  recado: 'broadcast',
+};
 
 const formatDay = (isoDate: string) =>
   new Date(isoDate).toLocaleDateString('pt-BR', {

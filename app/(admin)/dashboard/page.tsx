@@ -14,7 +14,11 @@ import { TraineeAvatar } from '@/components/dashboard/trainee-avatar';
 import { BarChart } from '@/components/dashboard/charts';
 import { NavIcon } from '@/components/ui/nav-icons';
 import { useAsyncData } from '@/lib/hooks/use-async-data';
-import { newWorkoutHref, traineeProfileHref } from '@/lib/navigation/dashboard-links';
+import {
+  broadcastNoteHref,
+  newWorkoutHref,
+  traineeProfileHref,
+} from '@/lib/navigation/dashboard-links';
 import { AsyncContent } from '@/components/ui/async-content';
 import { usePersonalFirstSteps } from '@/lib/onboarding/use-personal-first-steps';
 import { FirstStepsCard } from '@/components/onboarding/first-steps-card';
@@ -137,7 +141,7 @@ export default function DashboardHome() {
           !firstSteps.pendingSteps && (
             <>
               <Link
-                href="/dashboard/alunos"
+                href={broadcastNoteHref}
                 className="inline-flex items-center rounded-xl bg-chip px-4 min-h-[40px] text-sm font-extrabold text-ink"
               >
                 Enviar recado
@@ -330,7 +334,7 @@ export default function DashboardHome() {
                   {recentNotes.length === 0 ? (
                     <EmptyState
                       title="Nenhuma observação ainda"
-                      action={{ label: 'Enviar um recado', href: '/dashboard/alunos' }}
+                      action={{ label: 'Enviar um recado', href: broadcastNoteHref }}
                       isInline
                     >
                       O que os alunos escreverem durante o treino aparece aqui.

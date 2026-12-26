@@ -13,6 +13,11 @@ export function newWorkoutHref(traineeId?: string): string {
   return `/dashboard/treinos?novo=1${traineeId ? `&para=${traineeId}` : ''}`;
 }
 
+/** Abre a tela de alunos já no painel pedido. */
+export const newTraineeHref = '/dashboard/alunos?novo=aluno';
+export const inviteTraineeHref = '/dashboard/alunos?novo=convite';
+export const broadcastNoteHref = '/dashboard/alunos?novo=recado';
+
 export function workoutHref(workoutId: string): string {
   return `/dashboard/treinos?treino=${workoutId}`;
 }
