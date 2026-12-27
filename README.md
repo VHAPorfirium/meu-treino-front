@@ -33,7 +33,7 @@ app/
     treino/historico/           # calendário mensal e histórico de sessões
     treino/conquistas/          # medalhas e compartilhamento de conquistas
     treino/recados/             # recados do personal
-    treino/fotos/               # fotos de progresso e comparador antes × depois
+    treino/evolucao/            # frequência, resumo, carga, medidas e fotos do aluno
     treino/exercicio/[id]/      # detalhe do exercício (GIF, instruções, estatísticas, alternativas)
   (admin)/dashboard/
     (page)                      # resumo geral, alertas, jornadas em andamento e progressão
