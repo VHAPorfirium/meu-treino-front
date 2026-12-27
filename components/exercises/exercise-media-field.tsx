@@ -48,7 +48,7 @@ export function ExerciseMediaField({
     <FormField
       label="Foto ou vídeo (opcional)"
       error={error}
-      hint="O aluno vê na tela do exercício. Vídeo curto, até 50 MB."
+      hint="O aluno vê na tela do exercício. Vídeo curto, até 30 MB."
     >
       {({ className: _className, id, ...controlProps }) => (
         <div className="flex flex-wrap items-center gap-3">

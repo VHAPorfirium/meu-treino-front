@@ -22,7 +22,7 @@ import { ExerciseSuggestions } from './exercise-suggestions';
 type ExerciseField = 'name' | 'muscleGroupId' | 'target' | 'equipment' | 'instructions' | 'media';
 
 const EXERCISE_ERROR_RULES: ErrorRule<ExerciseField>[] = [
-  { pattern: /foto|vídeo|armazenamento|upload/i, field: 'media' },
+  { pattern: /foto|vídeo/i, field: 'media' },
   { pattern: /grupo muscular/i, field: 'muscleGroupId' },
   { pattern: /músculo/i, field: 'target' },
   { pattern: /equipamento/i, field: 'equipment' },

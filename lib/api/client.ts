@@ -10,6 +10,8 @@ import { limpar as limparCache } from './cache-modulo';
  */
 const BASE = '/api';
 const REQUEST_TIMEOUT_MS = 15_000;
+/** Um vídeo em internet de celular demora; é também o máximo que o proxy espera. */
+const UPLOAD_TIMEOUT_MS = 120_000;
 
 export class ApiError extends Error {
   constructor(
@@ -78,7 +80,8 @@ async function requestRaw<T>(
       ...options,
       signal: options.signal ?? controller.signal,
       headers: {
-        'Content-Type': 'application/json',
+        // no formulário, é o navegador que escreve o tipo, com o separador das partes
+        ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         ...(options.headers as Record<string, string>),
       },
       // envia/recebe o cookie httpOnly de sessão (JWT)
@@ -144,6 +147,17 @@ export const api = {
   },
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'POST', body: JSON.stringify(body ?? {}) }),
+  /** Envia um arquivo; `fields` são os textos que vão junto. */
+  upload: <T>(path: string, file: Blob, fields: Record<string, string> = {}) => {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.append(name, value);
+    form.append('file', file);
+    return request<T>(path, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+    });
+  },
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PATCH', body: JSON.stringify(body ?? {}) }),
   put: <T>(path: string, body?: unknown) =>

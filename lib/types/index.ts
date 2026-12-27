@@ -421,10 +421,9 @@ export interface TrainerNote {
 export interface ProgressPhoto {
   id: string;
   userId: string;
-  path: string;
   takenAt: string;
   note: string | null;
-  url: string | null;
+  url: string;
 }
 
 // ── Programas: treino contínuo, mesociclo e desafio ─────────────────────────
@@ -653,6 +652,18 @@ export interface AdminOverview {
     taxaAcerto: number;
     emVoo: number;
   };
+  /** Fotos e vídeos enviados pelo app; ausente enquanto a API não for atualizada. */
+  storage?: {
+    exerciseMedia: { fileCount: number; sizeInBytes: number };
+    progressPhotos: { fileCount: number; sizeInBytes: number };
+    disk: {
+      totalInBytes: number;
+      freeInBytes: number;
+      usedPercent: number;
+      alertPercent: number;
+      isAboveAlert: boolean;
+    } | null;
+  } | null;
   http: HttpMetricsSnapshot;
   academy: {
     users: {
