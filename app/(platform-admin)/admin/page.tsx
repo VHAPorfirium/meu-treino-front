@@ -300,6 +300,7 @@ function PlatformAdminPageContent() {
             http={overview.http}
             database={overview.database}
             cache={overview.cache}
+            storage={overview.storage}
             windowMinutes={windowMinutes}
             refreshing={refreshing}
             onChangeWindow={(mins) => setWindowMinutes(mins)}
