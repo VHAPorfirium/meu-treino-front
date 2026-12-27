@@ -2,13 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import type { ProgressPhoto } from '@/lib/types';
+import { photoDay } from '@/lib/evolution/photos';
 import { NavIcon } from '@/components/ui/nav-icons';
 
-const formatShortDate = (isoDate: string) =>
-  new Date(isoDate).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '').toUpperCase();
-
-/** Comparador antes × depois: arraste o controle para revelar uma foto sobre a outra. */
-export function PhotoComparison({ beforePhoto, afterPhoto }: { beforePhoto: ProgressPhoto; afterPhoto: ProgressPhoto }) {
+/** Uma foto sobre a outra: arraste o controle para revelar a de antes. */
+export function PhotoOverlay({
+  beforePhoto,
+  afterPhoto,
+}: {
+  beforePhoto: ProgressPhoto;
+  afterPhoto: ProgressPhoto;
+}) {
   const [dividerPercentage, setDividerPercentage] = useState(50);
   const [beforeFailed, setBeforeFailed] = useState(false);
   const [afterFailed, setAfterFailed] = useState(false);
@@ -18,9 +22,6 @@ export function PhotoComparison({ beforePhoto, afterPhoto }: { beforePhoto: Prog
     setAfterFailed(false);
   }, [beforePhoto.url, afterPhoto.url]);
 
-  const daysBetweenPhotos = Math.round(
-    (new Date(afterPhoto.takenAt).getTime() - new Date(beforePhoto.takenAt).getTime()) / (24 * 60 * 60 * 1000),
-  );
   const hasDecodeError = beforeFailed || afterFailed;
 
   return (
@@ -44,7 +45,10 @@ export function PhotoComparison({ beforePhoto, afterPhoto }: { beforePhoto: Prog
               className="absolute inset-0 h-full w-full object-cover"
             />
           )}
-          <div className="absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - dividerPercentage}% 0 0)` }}>
+          <div
+            className="absolute inset-0 overflow-hidden"
+            style={{ clipPath: `inset(0 ${100 - dividerPercentage}% 0 0)` }}
+          >
             {beforePhoto.url && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -55,16 +59,19 @@ export function PhotoComparison({ beforePhoto, afterPhoto }: { beforePhoto: Prog
               />
             )}
           </div>
-          <div className="pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 bg-white" style={{ left: `${dividerPercentage}%` }}>
+          <div
+            className="pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 bg-white"
+            style={{ left: `${dividerPercentage}%` }}
+          >
             <span className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white font-extrabold text-[#191512] shadow-lg">
               <NavIcon name="switch" className="h-4 w-4" />
             </span>
           </div>
           <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-0.5 text-xs font-extrabold text-white">
-            {formatShortDate(beforePhoto.takenAt)}
+            {photoDay(beforePhoto)}
           </span>
           <span className="absolute bottom-2 right-2 rounded-md bg-black/45 px-2 py-0.5 text-xs font-extrabold text-white">
-            {formatShortDate(afterPhoto.takenAt)}
+            {photoDay(afterPhoto)}
           </span>
           <input
             type="range"
@@ -77,11 +84,11 @@ export function PhotoComparison({ beforePhoto, afterPhoto }: { beforePhoto: Prog
           />
         </div>
       )}
-      <p className="mt-2 text-center text-xs font-bold text-muted2">
-        {hasDecodeError
-          ? `${daysBetweenPhotos} dia${daysBetweenPhotos === 1 ? '' : 's'} de diferença`
-          : `Arraste para comparar · ${daysBetweenPhotos} dia${daysBetweenPhotos === 1 ? '' : 's'} de diferença`}
-      </p>
+      {!hasDecodeError && (
+        <p className="mt-2 text-center text-[13px] font-semibold text-muted">
+          Arraste para comparar
+        </p>
+      )}
     </div>
   );
 }

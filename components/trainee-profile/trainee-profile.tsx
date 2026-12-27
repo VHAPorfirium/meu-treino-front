@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { AttentionItem, TrainerTraineeLink, UserSummary } from '@/lib/types';
 import {
+  evolutionApi,
   notesApi,
+  photosApi,
   programsApi,
   reschedulesApi,
   workoutLogsApi,
@@ -14,6 +16,7 @@ import { useFormDraft } from '@/lib/forms/use-form-draft';
 import { type AsyncResource, useAsyncData } from '@/lib/hooks/use-async-data';
 import type { ProfileSection as ProfileSectionName } from '@/lib/navigation/dashboard-links';
 import { NavIcon } from '@/components/ui/nav-icons';
+import { scrollToSection, SectionShortcuts } from '@/components/ui/section-shortcuts';
 import { AchievementsSection } from './achievements-section';
 import { CurrentTrainingSection } from './current-training-section';
 import { EndLinkSection } from './end-link-section';
@@ -29,8 +32,8 @@ const SECTION_SHORTCUTS: { section: ProfileSectionName; label: string }[] = [
   { section: 'workouts', label: 'Treino' },
   { section: 'notes', label: 'Recados' },
   { section: 'evolution', label: 'Evolução' },
-  { section: 'history', label: 'Histórico' },
   { section: 'photos', label: 'Fotos' },
+  { section: 'history', label: 'Histórico' },
   { section: 'achievements', label: 'Conquistas' },
 ];
 
@@ -72,6 +75,10 @@ export function TraineeProfile({
   const reschedules = useAsyncData(
     useCallback(() => reschedulesApi.ofTrainee(trainee.id), [trainee.id]),
   );
+  const evolution = useAsyncData(
+    useCallback(() => evolutionApi.ofTrainee(trainee.id), [trainee.id]),
+  );
+  const photos = useAsyncData(useCallback(() => photosApi.ofUser(trainee.id), [trainee.id]));
   const sessions = useAsyncData(useCallback(() => loadRecentSessions(trainee.id), [trainee.id]));
   const notes = useAsyncData(useCallback(() => notesApi.forUser(trainee.id), [trainee.id]));
   const { values: noteDraft, update: updateNote } = useFormDraft(`recado-${trainee.id}`, () => ({
@@ -98,12 +105,6 @@ export function TraineeProfile({
     },
   };
 
-  const scrollToSection = useCallback(
-    (section: ProfileSectionName, behavior: ScrollBehavior = 'smooth') =>
-      document.getElementById(sectionId(section))?.scrollIntoView({ behavior, block: 'start' }),
-    [],
-  );
-
   function writeNote(suggestedText = '') {
     if (suggestedText && !noteDraft.text) updateNote({ text: suggestedText });
     scrollToSection('notes');
@@ -111,13 +112,14 @@ export function TraineeProfile({
   }
 
   // espera o que fica acima chegar, senão a parte pedida desce depois da rolagem
-  const isLayoutSettled = [progress, workouts, condition].every(
+  const isLayoutSettled = [progress, workouts, condition, evolution, photos].every(
     ({ data, hasFailed }) => data !== null || hasFailed,
   );
   useEffect(() => {
     const requestedShortcut = SECTION_SHORTCUTS.find(({ section }) => section === requestedSection);
-    if (isLayoutSettled && requestedShortcut) scrollToSection(requestedShortcut.section, 'auto');
-  }, [isLayoutSettled, requestedSection, scrollToSection]);
+    if (isLayoutSettled && requestedShortcut)
+      scrollToSection(sectionId(requestedShortcut.section), 'auto');
+  }, [isLayoutSettled, requestedSection]);
 
   return (
     <article
@@ -138,21 +140,16 @@ export function TraineeProfile({
         condition={condition}
         progress={progress}
         onWriteNote={() => writeNote()}
-        onReviewWorkouts={() => scrollToSection('workouts')}
+        onReviewWorkouts={() => scrollToSection(sectionId('workouts'))}
       />
 
-      <nav aria-label="Partes da ficha" className="flex flex-wrap gap-1.5">
-        {SECTION_SHORTCUTS.map(({ section, label }) => (
-          <button
-            key={section}
-            type="button"
-            onClick={() => scrollToSection(section)}
-            className="min-h-[40px] rounded-full bg-card px-3.5 text-[13px] font-bold text-ink"
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      <SectionShortcuts
+        label="Partes da ficha"
+        sections={SECTION_SHORTCUTS.map(({ section, label }) => ({
+          id: sectionId(section),
+          label,
+        }))}
+      />
 
       <CurrentTrainingSection
         id={sectionId('workouts')}
@@ -172,12 +169,18 @@ export function TraineeProfile({
       />
       <EvolutionSection
         id={sectionId('evolution')}
-        progress={progress}
-        onSeeWorkouts={() => scrollToSection('workouts')}
-        onAskForLoads={() =>
-          writeNote(
-            'Oi! Anota no app o peso que você usa em cada série? Assim acompanho sua carga.',
-          )
+        traineeId={trainee.id}
+        firstName={firstName}
+        evolution={evolution}
+        ranking={progress.data?.ranking ?? []}
+        onWriteNote={writeNote}
+      />
+      <PhotosSection
+        id={sectionId('photos')}
+        photos={photos}
+        firstName={firstName}
+        onAskForPhoto={() =>
+          writeNote('Oi! Pode enviar uma foto de progresso pela aba Evolução do app?')
         }
       />
       <HistorySection
@@ -187,14 +190,6 @@ export function TraineeProfile({
         hasWorkouts={Boolean(workouts.data?.length)}
         sessions={sessions}
         onRemindByNote={() => writeNote('Oi! Seu treino já está no app. Bora começar?')}
-      />
-      <PhotosSection
-        id={sectionId('photos')}
-        traineeId={trainee.id}
-        firstName={firstName}
-        onAskForPhoto={() =>
-          writeNote('Oi! Pode enviar uma foto de progresso pela aba Fotos do app?')
-        }
       />
       <AchievementsSection
         id={sectionId('achievements')}

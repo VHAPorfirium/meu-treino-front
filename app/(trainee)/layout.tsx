@@ -15,9 +15,9 @@ const TRAINEE_NAVIGATION_ITEMS: {
 }[] = [
   { href: '/treino', label: 'Hoje', icon: 'today' },
   { href: '/treino/meus', label: 'Treinos', icon: 'workouts', alsoActiveFor: ['/treino/historico'] },
+  { href: '/treino/evolucao', label: 'Evolução', icon: 'evolution' },
   { href: '/treino/conquistas', label: 'Conquistas', icon: 'achievements' },
   { href: '/treino/recados', label: 'Recados', icon: 'notes' },
-  { href: '/treino/fotos', label: 'Fotos', icon: 'photos' },
 ];
 
 export default function TraineeLayout({ children }: { children: ReactNode }) {

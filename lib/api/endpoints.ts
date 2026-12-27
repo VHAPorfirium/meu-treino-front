@@ -11,12 +11,14 @@ import type {
   CreateProgramPayload,
   CurrentProgram,
   EquipamentoOpcao,
+  Evolution,
   ExerciseMode,
   Exercise,
   ExerciseSummary,
   ExerciseWorkout,
   HistoryEntry,
   LoginResponse,
+  MeasurementsPayload,
   MuscleGroup,
   OwnExercisePayload,
   PaginatedExercises,
@@ -29,6 +31,7 @@ import type {
   RescheduleOccurrence,
   Role,
   TodayResponse,
+  TraineeProfileChanges,
   TrainerNote,
   TrainerTraineeLink,
   TrainingProgram,
@@ -369,6 +372,19 @@ export const notesApi = {
 };
 
 // E6 — fotos de progresso
+export const evolutionApi = {
+  mine: () => api.get<Evolution>('/evolution'),
+  ofTrainee: (traineeId: string) => api.get<Evolution>(`/evolution/trainee/${traineeId}`),
+  updateProfile: (changes: TraineeProfileChanges) =>
+    api.patch<void>('/evolution/profile', changes),
+  recordMeasurements: (payload: MeasurementsPayload) =>
+    api.post<void>('/evolution/measurements', payload),
+  recordMeasurementsOf: (traineeId: string, payload: MeasurementsPayload) =>
+    api.post<void>(`/evolution/trainee/${traineeId}/measurements`, payload),
+  removeMeasurement: (measurementId: string) =>
+    api.delete<void>(`/evolution/measurements/${measurementId}`),
+};
+
 export const photosApi = {
   send: (photo: Blob, note?: string) =>
     api.upload<ProgressPhoto>('/progress-photos', photo, note ? { note } : {}),
