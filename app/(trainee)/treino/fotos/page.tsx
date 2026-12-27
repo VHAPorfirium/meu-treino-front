@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import type { ProgressPhoto } from '@/lib/types';
 import { convertPhotoToJpeg } from '@/lib/media/to-jpeg';
+import { describeUploadError } from '@/lib/media/upload-error';
 import { photosApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { AppHeader } from '@/components/layout/app-header';
@@ -17,14 +18,13 @@ import { NavIcon } from '@/components/ui/nav-icons';
 const formatShortDate = (isoDate: string) =>
   new Date(isoDate).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '').toUpperCase();
 
-const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'];
-const MAXIMUM_PHOTO_SIZE_IN_BYTES = 15 * 1024 * 1024;
+/** Lado maior: dá para comparar de perto sem ocupar o servidor com a foto original. */
+const MAXIMUM_PHOTO_SIDE = 1600;
 
 type PhotosView = 'comparison' | 'timeline';
 
 /**
  * Fotos de progresso: comparador antes × depois e linha do tempo.
- * Upload DIRETO pro Supabase com URL assinada (a foto não passa pela API).
  */
 export default function FotosPage() {
   const loadedPhotos = useAsyncData(photosApi.mine);
@@ -38,54 +38,19 @@ export default function FotosPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function uploadPhoto(photoFile: File) {
-    const rawExtension = (photoFile.name.split('.').pop() ?? '').toLowerCase();
-    const isHeic =
-      rawExtension === 'heic' ||
-      rawExtension === 'heif' ||
-      /heic|heif/i.test(photoFile.type);
-    if (!isHeic && !ALLOWED_EXTENSIONS.includes(rawExtension)) {
-      setErrorMessage('Formato não suportado. Use JPG, PNG ou WebP.');
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-    if (photoFile.size > MAXIMUM_PHOTO_SIZE_IN_BYTES) {
-      setErrorMessage('Foto muito grande (máx. 15 MB).');
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
     setIsUploading(true);
     setErrorMessage(null);
     try {
-      let uploadBody: Blob = photoFile;
-      let uploadContentType = photoFile.type || 'application/octet-stream';
-      let uploadExtension = rawExtension;
-
-      // no computador do personal, HEIC não abre
-      if (isHeic) {
-        const converted = await convertPhotoToJpeg(photoFile);
-        if (!converted) {
-          setErrorMessage(
-            'Este navegador não converte fotos .heic. Selecione ou exporte a foto em JPG, PNG ou WebP para garantir visualização em todos os aparelhos.',
-          );
-          return;
-        }
-        uploadBody = converted;
-        uploadContentType = 'image/jpeg';
-        uploadExtension = 'jpg';
+      const photo = await convertPhotoToJpeg(photoFile, MAXIMUM_PHOTO_SIDE);
+      if (!photo) {
+        setErrorMessage('Esta foto não abre no navegador. Escolha em JPG, PNG ou WebP.');
+        return;
       }
-
-      const { path, uploadUrl } = await photosApi.requestUpload(uploadExtension);
-      const uploadResponse = await fetch(uploadUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': uploadContentType },
-        body: uploadBody,
-      });
-      if (!uploadResponse.ok) throw new Error(`upload falhou (${uploadResponse.status})`);
-      await photosApi.register({ path, note: photoNote.trim() || undefined });
+      await photosApi.send(photo, photoNote.trim());
       setPhotoNote('');
       await loadedPhotos.reload();
     } catch (error) {
-      setErrorMessage(error instanceof ApiError ? error.message : ((error as Error).message ?? 'Falha no upload'));
+      setErrorMessage(describeUploadError(error));
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -127,7 +92,7 @@ export default function FotosPage() {
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/*"
             hidden
             onChange={(event) => event.target.files?.[0] && uploadPhoto(event.target.files[0])}
           />
@@ -190,7 +155,6 @@ export default function FotosPage() {
                     <figure key={photo.id} className="relative overflow-hidden rounded-2xl bg-chip">
                       <ProgressPhotoImage
                         src={photo.url}
-                        storagePath={photo.path}
                         alt={photo.note ?? 'Foto de progresso'}
                         className="aspect-[3/4] w-full object-cover"
                         compact={selectedView === 'comparison'}

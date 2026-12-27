@@ -198,8 +198,8 @@ export const exercisesApi = {
   /** Parecidos do catálogo, para não criar o que já existe. */
   similar: (name: string) =>
     api.get<ExerciseSummary[]>(`/exercises/similar?name=${encodeURIComponent(name)}`),
-  requestMediaUpload: (extension: string) =>
-    api.post<{ path: string; uploadUrl: string }>('/exercises/media/upload-url', { extension }),
+  /** Guarda a foto ou o vídeo; o `path` vai em `photoPath` ou `videoPath` ao salvar. */
+  sendMedia: (file: Blob) => api.upload<{ path: string }>('/exercises/media', file),
   /**
    * Equipamentos distintos do catálogo (alimenta o filtro) — cacheado no módulo.
    * E11: `valor` (inglês) é o que vai no filtro, `rotulo` é o que aparece.
@@ -368,15 +368,10 @@ export const notesApi = {
   forUser: (userId: string) => api.get<TrainerNote[]>(`/notes/user/${userId}`),
 };
 
-// E6 — fotos de progresso (upload direto pro Supabase com URL assinada)
+// E6 — fotos de progresso
 export const photosApi = {
-  requestUpload: (ext: string) =>
-    api.post<{ path: string; uploadUrl: string; token: string }>(
-      '/progress-photos/upload-url',
-      { ext },
-    ),
-  register: (data: { path: string; note?: string; takenAt?: string }) =>
-    api.post<ProgressPhoto>('/progress-photos', data),
+  send: (photo: Blob, note?: string) =>
+    api.upload<ProgressPhoto>('/progress-photos', photo, note ? { note } : {}),
   mine: () => api.get<ProgressPhoto[]>('/progress-photos'),
   ofUser: (userId: string) => api.get<ProgressPhoto[]>(`/progress-photos/user/${userId}`),
   remove: (id: string) => api.delete<{ ok: boolean }>(`/progress-photos/${id}`),

@@ -40,7 +40,6 @@ export function PhotosSection({
                 <figure key={photo.id} className="overflow-hidden rounded-xl border border-line">
                   <ProgressPhotoImage
                     src={photo.url}
-                    storagePath={photo.path}
                     alt={photo.note ?? 'Foto de progresso'}
                     className="aspect-[3/4] w-full object-cover"
                   />

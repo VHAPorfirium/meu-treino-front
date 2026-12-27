@@ -7,6 +7,7 @@ import type {
   RouteMetricSummary,
 } from '@/lib/types';
 import { formatLatencyMs, formatUptime } from '@/lib/admin/formatters';
+import { describeFolder, formatFileSize } from '@/lib/admin/storage-usage';
 import { FilterChip } from '@/components/dashboard/filter-chip';
 
 const WINDOW_CHOICES: { value: number; label: string }[] = [
@@ -25,6 +26,7 @@ export function AdminPerformanceTab({
   http,
   database,
   cache,
+  storage,
   windowMinutes,
   refreshing = false,
   onChangeWindow,
@@ -32,6 +34,7 @@ export function AdminPerformanceTab({
   http: HttpMetricsSnapshot;
   database?: AdminOverview['database'];
   cache?: AdminOverview['cache'];
+  storage?: AdminOverview['storage'];
   windowMinutes: number;
   refreshing?: boolean;
   onChangeWindow: (minutes: number) => void;
@@ -56,7 +59,7 @@ export function AdminPerformanceTab({
 
   return (
     <div className={`space-y-5 transition-opacity ${refreshing ? 'opacity-70' : ''}`}>
-      {/* Saúde da infraestrutura (API, PostgreSQL, Cache e Memória) */}
+      {/* Saúde da infraestrutura (API, PostgreSQL, cache, memória e disco) */}
       {database && cache && (
         <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -65,7 +68,7 @@ export function AdminPerformanceTab({
                 Saúde da infraestrutura
               </p>
               <h2 className="font-display text-lg font-extrabold text-ink">
-                API, PostgreSQL, Cache e Memória em tempo real
+                API, banco, cache, memória e disco em tempo real
               </h2>
             </div>
             <span className="rounded-full bg-chip px-3 py-1 text-xs font-extrabold text-muted">
@@ -73,7 +76,7 @@ export function AdminPerformanceTab({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <InfraCard
               label="API HTTP"
               value="Operacional"
@@ -98,6 +101,26 @@ export function AdminPerformanceTab({
               tone="ink"
               detail={`Heap total ${http.memory.heapTotalMb} MB · RSS ${http.memory.rssMb} MB`}
             />
+            {storage && (
+              <>
+                {storage.disk && (
+                  <InfraCard
+                    label="Disco do servidor"
+                    value={`${storage.disk.usedPercent}% em uso`}
+                    tone={storage.disk.isAboveAlert ? 'skip' : 'done'}
+                    detail={`Restam ${formatFileSize(storage.disk.freeInBytes)} de ${formatFileSize(storage.disk.totalInBytes)}. Aviso em ${storage.disk.alertPercent}%`}
+                  />
+                )}
+                <InfraCard
+                  label="Fotos e vídeos"
+                  value={formatFileSize(
+                    storage.exerciseMedia.sizeInBytes + storage.progressPhotos.sizeInBytes,
+                  )}
+                  tone="ink"
+                  detail={`Exercícios: ${describeFolder(storage.exerciseMedia)}. Progresso: ${describeFolder(storage.progressPhotos)}`}
+                />
+              </>
+            )}
           </div>
         </section>
       )}

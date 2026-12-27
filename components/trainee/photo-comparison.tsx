@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import type { ProgressPhoto } from '@/lib/types';
-import { isHeicPath } from '@/components/ui/progress-photo-image';
 import { NavIcon } from '@/components/ui/nav-icons';
 
 const formatShortDate = (isoDate: string) =>
@@ -23,9 +22,6 @@ export function PhotoComparison({ beforePhoto, afterPhoto }: { beforePhoto: Prog
     (new Date(afterPhoto.takenAt).getTime() - new Date(beforePhoto.takenAt).getTime()) / (24 * 60 * 60 * 1000),
   );
   const hasDecodeError = beforeFailed || afterFailed;
-  const anyHeic =
-    (beforeFailed && (isHeicPath(beforePhoto.path) || isHeicPath(beforePhoto.url))) ||
-    (afterFailed && (isHeicPath(afterPhoto.path) || isHeicPath(afterPhoto.url)));
 
   return (
     <div>
@@ -33,39 +29,9 @@ export function PhotoComparison({ beforePhoto, afterPhoto }: { beforePhoto: Prog
         <div className="rounded-3xl border border-line bg-card p-5 text-center">
           <NavIcon name="photos" className="mx-auto h-7 w-7 text-muted" />
           <p className="mt-2 text-sm font-extrabold text-ink">
-            {anyHeic
-              ? 'Foto em formato HEIC incompatível com este navegador'
-              : 'Não deu para exibir uma das fotos do comparador'}
+            Não deu para exibir uma das fotos do comparador
           </p>
-          <p className="mt-1 text-xs text-muted">
-            {anyHeic
-              ? 'Abra no Safari ou baixe as imagens abaixo para visualizar.'
-              : 'Você ainda pode baixar as imagens diretamente.'}
-          </p>
-          <div className="mt-3 flex flex-wrap justify-center gap-2">
-            {beforePhoto.url && (
-              <a
-                href={beforePhoto.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                download
-                className="rounded-xl bg-chip px-3 py-1.5 text-xs font-extrabold text-brand-ink underline"
-              >
-                Baixar Antes ({formatShortDate(beforePhoto.takenAt)})
-              </a>
-            )}
-            {afterPhoto.url && (
-              <a
-                href={afterPhoto.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                download
-                className="rounded-xl bg-chip px-3 py-1.5 text-xs font-extrabold text-brand-ink underline"
-              >
-                Baixar Depois ({formatShortDate(afterPhoto.takenAt)})
-              </a>
-            )}
-          </div>
+          <p className="mt-1 text-xs text-muted">Confira a internet e abra a tela de novo.</p>
         </div>
       ) : (
         <div className="relative aspect-[3/4] w-full overflow-hidden rounded-3xl bg-chip">

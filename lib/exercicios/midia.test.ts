@@ -36,10 +36,11 @@ describe('arquivo escolhido', () => {
   });
 
   it('explica o que fazer quando não serve', () => {
-    expect(describeMediaProblem({ type: 'video/mp4', size: 51 * MEGABYTE })).toContain(
+    expect(describeMediaProblem({ type: 'video/mp4', size: 31 * MEGABYTE })).toContain(
       'mais curto',
     );
     expect(describeMediaProblem({ type: 'image/png', size: 16 * MEGABYTE })).toContain('menor');
+    expect(describeMediaProblem({ type: 'image/gif', size: 11 * MEGABYTE })).toContain('GIF');
     expect(describeMediaProblem({ type: 'video/x-msvideo', size: MEGABYTE })).toContain('MP4');
     expect(describeMediaProblem({ type: 'application/pdf', size: MEGABYTE })).toContain(
       'foto ou um vídeo',

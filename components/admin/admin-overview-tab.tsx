@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import type { AdminOverview } from '@/lib/types';
 import { formatShortBrDay } from '@/lib/admin/formatters';
+import { describeDiskAlert } from '@/lib/admin/storage-usage';
+import { NavIcon } from '@/components/ui/nav-icons';
 import { computeAdminBusinessSummary } from '@/lib/admin/business-overview';
 
 export function AdminOverviewTab({
@@ -19,6 +21,7 @@ export function AdminOverviewTab({
   const { security } = overview;
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
   const business = computeAdminBusinessSummary(overview);
+  const diskAlert = describeDiskAlert(overview.storage);
 
   const maxDailyLogins = Math.max(
     1,
@@ -52,6 +55,27 @@ export function AdminOverviewTab({
 
   return (
     <div className="space-y-5">
+      {diskAlert && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl bg-skip-bg px-4 py-3 text-sm font-bold text-skip sm:flex-row sm:items-center"
+        >
+          <p className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
+            <NavIcon name="alert" className="h-5 w-5 shrink-0" />
+            {diskAlert} Libere espaço antes que o app pare de aceitar fotos e vídeos.
+          </p>
+          {onOpenTechnicalHealth && (
+            <button
+              type="button"
+              onClick={onOpenTechnicalHealth}
+              className="min-h-[44px] rounded-xl bg-card px-4 text-sm font-extrabold text-ink"
+            >
+              Ver o disco
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 1. Números de negócio da academia em primeiro plano */}
       <section className="rounded-2xl border border-line bg-card p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

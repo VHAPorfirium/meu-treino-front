@@ -16,9 +16,9 @@ const contentSecurityPolicy = [
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https://raw.githubusercontent.com https://*.supabase.co",
-  "media-src 'self' blob: https://*.supabase.co",
-  "connect-src 'self' https://*.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://raw.githubusercontent.com",
+  "media-src 'self' blob:",
+  "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com",
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",
@@ -48,10 +48,9 @@ const nextConfig = {
     // Todos os <Image> do app já usam `unoptimized`; ativar globalmente fecha a
     // superfície de ataque do endpoint `/_next/image` (Image Optimization API).
     unoptimized: true,
-    // GIFs/thumbs vêm do dataset (GitHub raw) ou do Supabase Storage
+    // GIFs/thumbs do catálogo vêm do dataset (GitHub raw); o que o personal envia, da própria API
     remotePatterns: [
       { protocol: 'https', hostname: 'raw.githubusercontent.com' },
-      { protocol: 'https', hostname: '**.supabase.co' },
     ],
   },
   async headers() {
