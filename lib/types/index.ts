@@ -426,6 +426,81 @@ export interface ProgressPhoto {
   url: string;
 }
 
+// ── Evolução do aluno ───────────────────────────────────────────────────────
+
+export type EvolutionVerdict =
+  'not-started' | 'paused' | 'starting' | 'improving' | 'slowing' | 'steady';
+
+export interface TrainingRhythm {
+  totalSessions: number;
+  firstDayKey: string | null;
+  lastDayKey: string | null;
+  daysSinceLastTraining: number | null;
+  /** Semanas seguidas com pelo menos um treino. */
+  streakInWeeks: number;
+  bestStreakInWeeks: number;
+  month: {
+    /** 'AAAA-MM' */
+    monthKey: string;
+    sessions: number;
+    previousMonthKey: string;
+    previousMonthSessions: number;
+    /** O mês anterior só até o mesmo dia. */
+    previousSamePeriodSessions: number;
+    comparison: 'first-month' | 'too-early' | 'ready';
+  };
+  /** As últimas 8 semanas, a atual por último. */
+  weeks: { weekStartKey: string; trainedDays: number }[];
+}
+
+export interface ExerciseLoadProgress {
+  exerciseId: string;
+  name: string;
+  namePt: string | null;
+  points: { dayKey: string; load: number }[];
+  hasRecentRecord: boolean;
+}
+
+export type TraineeGoal =
+  'LOSE_WEIGHT' | 'GAIN_MUSCLE' | 'GAIN_STRENGTH' | 'CONDITIONING' | 'HEALTH';
+
+/** O que o aluno conta sobre si. O peso atual é a última medida de peso. */
+export interface TraineeProfileSummary {
+  goal: TraineeGoal | null;
+  goalDetails: string | null;
+  heightInCentimeters: number | null;
+  targetWeight: number | null;
+}
+
+export type TraineeProfileChanges = Partial<TraineeProfileSummary> & { currentWeight?: number };
+
+export type BodyMeasurementType =
+  'WEIGHT' | 'WAIST' | 'HIP' | 'CHEST' | 'ARM' | 'THIGH' | 'CALF';
+
+export interface BodyMeasurement {
+  id: string;
+  type: BodyMeasurementType;
+  value: number;
+  dayKey: string;
+  recordedByTrainer: boolean;
+  canDelete: boolean;
+}
+
+export interface MeasurementsPayload {
+  dayKey: string;
+  values: { type: BodyMeasurementType; value: number }[];
+}
+
+export interface Evolution {
+  todayKey: string;
+  verdict: EvolutionVerdict;
+  rhythm: TrainingRhythm;
+  loads: ExerciseLoadProgress[];
+  profile: TraineeProfileSummary;
+  /** Da mais antiga para a mais nova. */
+  measurements: BodyMeasurement[];
+}
+
 // ── Programas: treino contínuo, mesociclo e desafio ─────────────────────────
 
 /** CONTINUOUS = treino normal constante · MESOCYCLE = fase em semanas · CHALLENGE = desafio em dias. */
